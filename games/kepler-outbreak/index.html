@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbreak on Kepler Station</title>
+<meta name="description" content="A browser game about Bayes' rule: the scanner says positive. Are they really sick?">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Inter:wght@400;600;700;800&display=swap">
+<style>
+:root{--bg:#07091A;--panel:#141B3D;--panel2:#1B2350;--line:#2A3466;--ink:#FFF3D6;--muted:#AEB6D9;--teal:#3FD0C9;--sick:#FF8A3D;--well:#C9CDE3;--yellow:#FFE27A;--good:#B6E35A;--pink:#FF6FA8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+.hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;border-bottom:2px solid var(--line);font-family:'Press Start 2P',monospace;font-size:11px}
+.hud .logo{font-family:Bungee,sans-serif;font-size:18px;color:var(--teal);margin-right:auto;text-decoration:none}
+.stat{color:var(--muted);display:flex;gap:8px}.stat b{color:var(--ink);font-weight:400}
+.iconbtn{background:var(--panel);border:2px solid var(--line);border-radius:8px;min-width:44px;height:40px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.iconbtn svg{width:18px;height:18px}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}}
+@media (min-width:881px){.brief{grid-column:2;grid-row:1/span 2;align-self:start}.wrap .control{grid-column:1}}
+.field{align-self:start;position:relative;border:3px solid var(--line);border-radius:18px;overflow:hidden;background:#0E1533}
+canvas{display:block;width:100%;height:auto;aspect-ratio:800/470}
+.brief{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.brief .tag{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--teal)}
+.brief h2{margin:0;font-family:Bungee,sans-serif;font-weight:400;font-size:26px;line-height:1.05}
+.brief p{margin:0;font-size:16px;line-height:1.45;color:#D7DCF2}
+.fact{display:flex;gap:12px;align-items:center;background:var(--panel2);border-radius:12px;padding:10px 12px}
+.waffle{display:grid;grid-template-columns:repeat(10,8px);gap:2px;flex-shrink:0}
+.waffle i{width:8px;height:8px;border-radius:2px;background:#3A4378}
+.fact b{display:block;font-family:Bungee,sans-serif;font-weight:400;font-size:17px;line-height:1.1}
+.fact span{font-size:13px;color:var(--muted)}
+.control{grid-column:1/-1;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.control .q{font-family:Bungee,sans-serif;font-size:22px;line-height:1.15}
+.control .q em{font-style:normal;color:var(--teal)}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+input[type=range]{flex:1;min-width:220px;accent-color:var(--sick);height:36px}
+.pct{font-family:'Press Start 2P',monospace;font-size:22px;color:var(--sick);min-width:110px;text-align:right}
+.strip{display:flex;flex-wrap:wrap;gap:4px;min-height:22px}
+.strip svg{width:16px;height:20px}
+.bar{height:18px;flex:1;background:#3A4378;border-radius:9px;overflow:hidden;min-width:200px}
+.bar i{display:block;height:100%;background:var(--sick)}
+.go{font-family:Bungee,sans-serif;font-size:22px;background:var(--teal);color:#07091A;border:0;border-radius:14px;padding:12px 28px;cursor:pointer;box-shadow:0 5px 0 #1D7C78}
+.go.alt{background:var(--sick);box-shadow:0 5px 0 #A8471A}
+.go:disabled{background:#3A4170;color:#8D95BE;box-shadow:0 5px 0 #222A55;cursor:not-allowed}
+.go:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 #1D7C78}
+.hint{font-size:14px;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(5,8,22,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;overflow:auto}
+.overlay[hidden]{display:none}
+.modal{background:var(--panel);border:3px solid var(--line);border-radius:18px;max-width:680px;width:100%;padding:24px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 32px);overflow:auto}
+.modal h1,.modal h2{margin:0;font-family:Bungee,sans-serif;font-weight:400;line-height:1}
+.modal h1{font-size:clamp(32px,7vw,54px);color:var(--teal);text-shadow:4px 4px 0 #000}
+.modal h2{font-size:clamp(26px,6vw,40px)}
+.modal p{margin:0;font-size:17px;line-height:1.5;color:#D7DCF2}
+.pill{align-self:flex-start;font-family:'Press Start 2P',monospace;font-size:10px;padding:8px 10px;border-radius:6px;background:var(--panel2);color:var(--muted)}
+.ghost{font-family:'Press Start 2P',monospace;font-size:10px;background:transparent;border:2px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.step{background:var(--panel2);border-radius:12px;padding:12px;font-weight:600;font-size:15px;display:flex;flex-direction:column;gap:6px}
+.step span{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--teal)}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+.tree{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.tree .top{grid-column:1/-1}
+.node{background:var(--panel2);border-radius:12px;padding:10px;border:2px solid var(--line)}
+.node b{display:block;font-family:'Press Start 2P',monospace;font-size:16px;margin-bottom:4px}
+.node span{font-size:13px;color:var(--muted)}
+.node.s b{color:var(--sick)} .node.h b{color:var(--well)} .node.f{border-color:var(--teal)}
+.big{font-family:'Press Start 2P',monospace;font-size:clamp(18px,4vw,26px);line-height:1.5;text-align:center;background:var(--panel2);border-radius:12px;padding:14px}
+.big .s{color:var(--sick)} .big .t{color:var(--teal)}
+.lesson{display:flex;gap:12px;align-items:flex-start;background:#1E2A1A;border:2px solid var(--good);border-radius:12px;padding:12px}
+.lesson svg{width:28px;height:28px;color:var(--good);flex-shrink:0}
+.log div{display:flex;justify-content:space-between;gap:10px;font-size:15px;background:var(--panel2);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+.log em{font-style:normal;font-family:'Press Start 2P',monospace;font-size:10px;color:var(--teal)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="hud">
+  <a class="logo" href="../../">Kepler Outbreak</a>
+  <span class="stat">ROUND <b id="hRound">1/5</b></span>
+  <span class="stat">SCORE <b id="hScore">0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+
+<main class="wrap">
+  <div class="field"><canvas id="cv" width="800" height="470" aria-label="The station: 200 colonists"></canvas></div>
+  <aside class="brief" aria-live="polite">
+    <span class="tag" id="bTag">ROUND 1</span>
+    <h2 id="bName"></h2>
+    <p id="bStory"></p>
+    <div id="bFacts" style="display:flex;flex-direction:column;gap:8px"></div>
+  </aside>
+  <section class="control" id="ctl" aria-live="polite"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <span class="pill">AI GAMES · No. 02</span>
+    <h1>Outbreak on Kepler Station</h1>
+    <p>A space bug is loose on the station. Your scanner flags colonists who might be sick. Before you lock anyone up, guess: of the flagged, how many are really sick?</p>
+    <div class="steps">
+      <div class="step"><span>1</span>Read the odds</div>
+      <div class="step"><span>2</span>Run the scan</div>
+      <div class="step"><span>3</span>Guess, then see the truth</div>
+    </div>
+    <div class="row"><button class="go" id="btnStart" type="button">PRESS START</button></div>
+    <p class="hint">5 rounds. The closer your guess, the more points.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal">
+    <span class="pill" id="rPts">+100</span>
+    <h2 id="rTitle">Spot on!</h2>
+    <div class="big" id="rBig"></div>
+    <div class="tree" id="rTree"></div>
+    <div class="lesson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><p id="rLesson"></p></div>
+    <div class="row"><button class="go" id="btnNext" type="button">NEXT ROUND</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal">
+    <span class="pill" id="eRank">RANK</span>
+    <h1>Station saved</h1>
+    <p id="eScore"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="go" id="btnAgain" type="button">PLAY AGAIN</button></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script>
+(() => {
+'use strict';
+const C = {bg:'#0E1533', ink:'#FFF3D6', muted:'#AEB6D9', line:'#2A3466', teal:'#3FD0C9', sick:'#FF8A3D', well:'#C9CDE3', hidden:'#5B6699', yellow:'#FFE27A'};
+const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const POP = 200;
+
+/* Each round fixes the exact counts, so the answer is a clean natural frequency. */
+const ROUNDS = [
+  { name:'Quiet Week', story:'The bug is rare this week. Your scanner is good, but not perfect. It just flagged a crowd of colonists.',
+    sick:4, caught:4, falseAlarm:20, ask:'pos',
+    facts:[['Sick colonists', 2, 'about 2 in 100', 'sick'], ['Scanner catches', 100, 'nearly every sick person', 'teal'], ['False alarms', 10, 'about 1 in 10 healthy people', 'well']],
+    lesson:'When a bug is rare, the healthy crowd is huge. Even a small false-alarm rate on that crowd swamps the few real cases. Most positives are false alarms.' },
+  { name:'Upgraded Scanner', story:'Engineering fixed the scanner. It now gives far fewer false alarms. Same rare bug.',
+    sick:4, caught:4, falseAlarm:4, ask:'pos',
+    facts:[['Sick colonists', 2, 'about 2 in 100', 'sick'], ['Scanner catches', 100, 'nearly every sick person', 'teal'], ['False alarms', 2, 'only 2 in 100 healthy people', 'well']],
+    lesson:'Cutting false alarms matters most when the bug is rare. Fewer false alarms means a positive is worth much more.' },
+  { name:'Full Outbreak', story:'The bug has spread. Almost a third of the station is sick. The old scanner is back in use.',
+    sick:60, caught:54, falseAlarm:14, ask:'pos',
+    facts:[['Sick colonists', 30, '30 in 100', 'sick'], ['Scanner catches', 90, '9 in 10 sick people', 'teal'], ['False alarms', 10, 'about 1 in 10 healthy people', 'well']],
+    lesson:'Same scanner, very different answer. When the bug is common, a positive is usually right. The base rate changes everything.' },
+  { name:'Second Opinion', story:'A quiet week again. This time you can scan the flagged colonists a second time before you decide.',
+    sick:4, caught:4, falseAlarm:20, retest:{caught:4, falseAlarm:2}, ask:'pos',
+    facts:[['Sick colonists', 2, 'about 2 in 100', 'sick'], ['Scanner catches', 100, 'nearly every sick person', 'teal'], ['False alarms', 10, 'about 1 in 10 healthy people', 'well']],
+    lesson:'The first positive shrinks the crowd. A second scan on that small group clears most false alarms. Each test updates your belief.' },
+  { name:'All Clear?', story:'A big outbreak and a rushed scan. Command wants to release everyone the scanner cleared. How safe is that?',
+    sick:60, caught:48, falseAlarm:14, ask:'neg',
+    facts:[['Sick colonists', 30, '30 in 100', 'sick'], ['Scanner catches', 80, 'only 8 in 10 sick people', 'teal'], ['False alarms', 10, 'about 1 in 10 healthy people', 'well']],
+    lesson:'A negative is not a guarantee. When the bug is common and the scanner misses some cases, sick people hide among the cleared.' }
+];
+
+/* ---------- helpers ---------- */
+function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const $ = id => document.getElementById(id);
+function say(t){ $('live').textContent = t; }
+function show(id){ $(id).hidden = false; }
+function hide(id){ $(id).hidden = true; }
+const figSvg = col => `<svg viewBox="0 0 16 20"><circle cx="8" cy="5" r="4" fill="${col}"/><path d="M1 20c0-7 14-7 14 0z" fill="${col}"/></svg>`;
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {r:0, score:0, log:[]}; loadRound(); }
+function loadRound(){
+  const R = ROUNDS[S.r], r = rng(31 + S.r*13);
+  const ids = Array.from({length:POP}, (_,i) => i); for(let i=POP-1;i>0;i--){ const j=Math.floor(r()*(i+1)); [ids[i],ids[j]]=[ids[j],ids[i]]; }
+  const sick = new Set(ids.slice(0, R.sick));
+  const sickList = ids.slice(0, R.sick), wellList = ids.slice(R.sick);
+  const flag = new Set([...sickList.slice(0, R.caught), ...wellList.slice(0, R.falseAlarm)]);
+  let flag2 = null;
+  if(R.retest) flag2 = new Set([...sickList.slice(0, R.retest.caught), ...wellList.slice(0, R.retest.falseAlarm)]);
+  const people = Array.from({length:POP}, (_,i) => ({i, sick:sick.has(i), flag:flag.has(i), flag2:flag2?flag2.has(i):false, scanned:false, scanned2:false, wob:r()*6}));
+  S.R = R; S.people = people; S.phase = 'brief'; S.guess = null; S.guess1 = null; S.scanT = 0; S.reveal = 0;
+  $('bTag').textContent = `ROUND ${S.r+1} OF ${ROUNDS.length}`;
+  $('bName').textContent = R.name; $('bStory').textContent = R.story;
+  $('bFacts').innerHTML = R.facts.map(([t, n, sub, col]) => `<div class="fact"><div class="waffle" aria-hidden="true">${Array.from({length:100}, (_,k) => `<i style="${k<n?`background:var(--${col==='well'?'well':col})`:''}"></i>`).join('')}</div><div><b>${t}</b><span>${sub}</span></div></div>`).join('');
+  $('hRound').textContent = `${S.r+1}/${ROUNDS.length}`; $('hScore').textContent = S.score;
+  ctlBrief();
+  say(`Round ${S.r+1}: ${R.name}. ${R.story}`);
+}
+
+/* ---------- control panel states ---------- */
+function ctlBrief(){
+  $('ctl').innerHTML = `<div class="q">200 colonists. Study the odds, then <em>run the scan</em>.</div><div class="row"><button class="go" id="btnScan" type="button">RUN SCAN</button></div>`;
+  $('btnScan').onclick = () => startScan(false); $('btnScan').focus();
+}
+function countFlag(second){ return S.people.filter(p => second ? p.flag2 : p.flag).length; }
+function ctlGuess(second){
+  const R = S.R;
+  let n, question;
+  if(R.ask==='neg'){ n = POP - countFlag(false); question = `The scanner cleared <em>${n}</em> colonists. How many of them are <em>really sick</em>?`; }
+  else if(second){ n = countFlag(true); question = `<em>${n}</em> colonists were flagged twice. How many of them are <em>really sick</em>?`; }
+  else { n = countFlag(false); question = `The scanner flagged <em>${n}</em> colonists. How many of them are <em>really sick</em>?`; }
+  S.n = n;
+  const start = R.ask==='neg' ? 20 : 50;
+  $('ctl').innerHTML = `<div class="q">${question}</div>
+    <div class="row"><input type="range" id="slider" min="0" max="100" value="${start}" aria-label="Your guess, in percent"><span class="pct" id="pct">${start}%</span></div>
+    <div class="row" id="vis"></div>
+    <div class="row"><button class="go alt" id="btnLock" type="button">LOCK IN GUESS</button><span class="hint">Drag the slider. Orange figures are the ones you think are sick.</span></div>`;
+  const upd = () => { const v = +$('slider').value; $('pct').textContent = v + '%'; drawVis(v, n); };
+  $('slider').oninput = upd; upd();
+  $('btnLock').onclick = () => lockGuess(second); $('slider').focus();
+}
+function drawVis(v, n){
+  const k = Math.round(v/100*n);
+  if(n <= 70) $('vis').innerHTML = `<div class="strip" aria-label="${k} of ${n} figures marked sick">${Array.from({length:n}, (_,i) => figSvg(i<k ? '#FF8A3D' : '#5B6699')).join('')}</div><span class="hint">${k} of ${n}</span>`;
+  else $('vis').innerHTML = `<div class="bar" aria-hidden="true"><i style="width:${v}%"></i></div><span class="hint">about ${k} of ${n}</span>`;
+}
+function lockGuess(second){
+  const v = +$('slider').value; sfx('click');
+  if(S.R.retest && !second){ S.guess1 = v; $('ctl').innerHTML = `<div class="q">Guess locked at <em>${v}%</em>. Now <em>scan the ${countFlag(false)} flagged colonists again</em>.</div><div class="row"><button class="go" id="btnRe" type="button">SCAN AGAIN</button></div>`; $('btnRe').onclick = () => startScan(true); $('btnRe').focus(); return; }
+  S.guess = v; $('ctl').innerHTML = `<div class="q">Guess locked at <em>${v}%</em>. Revealing the truth…</div>`;
+  S.phase = 'reveal'; S.t0 = performance.now(); sfx('reveal');
+}
+function startScan(second){ S.phase = second ? 'scan2' : 'scan'; S.t0 = performance.now(); sfx('scan'); $('ctl').innerHTML = `<div class="q">Scanning…</div>`; }
+
+/* ---------- scoring ---------- */
+function truth(second){
+  const R = S.R;
+  if(R.ask==='neg'){ const cleared = S.people.filter(p => !p.flag); return {k:cleared.filter(p=>p.sick).length, n:cleared.length}; }
+  const set = S.people.filter(p => second ? p.flag2 : p.flag); return {k:set.filter(p=>p.sick).length, n:set.length};
+}
+function finishRound(){
+  const R = S.R, second = !!R.retest, T = truth(second), tp = Math.round(100*T.k/T.n);
+  const err = Math.abs(S.guess - tp); let pts = Math.max(0, 100 - 2*err);
+  let first = null;
+  if(second){ const T1 = truth(false), tp1 = Math.round(100*T1.k/T1.n); first = {tp:tp1, T:T1}; pts += Math.max(0, 50 - Math.abs(S.guess1 - tp1)); }
+  S.score += pts; $('hScore').textContent = S.score;
+  const title = err<=5 ? ['SPOT ON!', '#B6E35A'] : err<=15 ? ['CLOSE CALL', '#FFE27A'] : ['WAY OFF!', '#FF8A3D'];
+  $('rTitle').textContent = title[0]; $('rTitle').style.color = title[1];
+  $('rPts').textContent = `+${pts} POINTS`;
+  const what = R.ask==='neg' ? 'cleared' : second ? 'flagged twice' : 'flagged';
+  $('rBig').innerHTML = `You guessed <span class="t">${S.guess}%</span><br>Truth: <span class="s">${T.k} of ${T.n}</span> ${what} = <span class="s">${tp}%</span>${first ? `<br><span style="font-size:.6em;color:var(--muted)">After one scan: ${first.T.k} of ${first.T.n} = ${first.tp}% (you said ${S.guess1}%)</span>` : ''}`;
+  const sick = R.sick, well = POP - sick;
+  if(R.ask==='neg'){
+    $('rTree').innerHTML = `<div class="node top"><b>200</b><span>colonists</span></div><div class="node s"><b>${sick}</b><span>sick</span></div><div class="node h"><b>${well}</b><span>healthy</span></div><div class="node s f"><b>${sick - R.caught}</b><span>sick but CLEARED (missed)</span></div><div class="node h f"><b>${well - R.falseAlarm}</b><span>healthy and cleared</span></div>`;
+  } else {
+    $('rTree').innerHTML = `<div class="node top"><b>200</b><span>colonists</span></div><div class="node s"><b>${sick}</b><span>sick</span></div><div class="node h"><b>${well}</b><span>healthy</span></div><div class="node s f"><b>${R.caught}</b><span>sick and flagged</span></div><div class="node h f"><b>${R.falseAlarm}</b><span>healthy but flagged (false alarm)</span></div>${second ? `<div class="node s f"><b>${R.retest.caught}</b><span>sick, flagged twice</span></div><div class="node h f"><b>${R.retest.falseAlarm}</b><span>healthy, flagged twice</span></div>` : ''}`;
+  }
+  let lesson = R.lesson;
+  if(R.ask==='pos' && S.guess - tp > 30) lesson = 'Your gut said a positive means sick. That is called base-rate neglect, and almost everyone does it. ' + lesson;
+  $('rLesson').textContent = lesson;
+  S.log.push({name:R.name, guess:S.guess, tp, pts});
+  $('btnNext').textContent = S.r === ROUNDS.length-1 ? 'SEE RESULTS' : 'NEXT ROUND';
+  sfx(err<=15 ? 'good' : 'bad');
+  show('ovResult'); $('btnNext').focus();
+  say(`${title[0]} You guessed ${S.guess} percent. Truth: ${T.k} of ${T.n}, ${tp} percent. ${lesson}`);
+}
+function next(){
+  hide('ovResult');
+  if(S.r === ROUNDS.length-1) return endGame();
+  S.r++; loadRound();
+}
+function endGame(){
+  const max = ROUNDS.length*100 + 50;
+  const rank = S.score >= max*.85 ? 'CHIEF MEDICAL OFFICER' : S.score >= max*.65 ? 'STATION DOCTOR' : S.score >= max*.4 ? 'MEDIC' : 'TRAINEE';
+  $('eRank').textContent = 'RANK: ' + rank;
+  $('eScore').textContent = `Final score ${S.score} of ${max}. Here is how your gut compared with the truth.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span><b>${l.name}</b></span><span>you ${l.guess}% · truth ${l.tp}% <em>+${l.pts}</em></span></div>`).join('') +
+    `<p style="margin-top:10px">Bayes' rule in one line: <b>how likely a positive is to be right depends on how common the bug is to begin with.</b></p>`;
+  show('ovEnd'); sfx('good'); $('btnAgain').focus();
+}
+
+/* ---------- drawing ---------- */
+const cv = $('cv'), ctx = cv.getContext('2d'), W = 800, H = 470;
+function fit(){ const d = Math.min(window.devicePixelRatio||1, 2); cv.width = W*d; cv.height = H*d; ctx.setTransform(d,0,0,d,0,0); }
+fit(); addEventListener('resize', fit);
+const GX = 52, GY = 62, DX = 36.5, DY = 38;
+const pos = i => ({x: GX + (i%20)*DX, y: GY + Math.floor(i/20)*DY});
+function person(x, y, col, alpha=1){
+  ctx.globalAlpha = alpha; ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(x, y-7, 6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x-10, y+13); ctx.quadraticCurveTo(x, y-6, x+10, y+13); ctx.closePath(); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+function brackets(x, y, col, r=15, w=2.5){
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+  const a = 6;
+  ctx.moveTo(x-r, y-r+a); ctx.lineTo(x-r, y-r); ctx.lineTo(x-r+a, y-r);
+  ctx.moveTo(x+r-a, y-r); ctx.lineTo(x+r, y-r); ctx.lineTo(x+r, y-r+a);
+  ctx.moveTo(x-r, y+r-a); ctx.lineTo(x-r, y+r); ctx.lineTo(x-r+a, y+r);
+  ctx.moveTo(x+r-a, y+r); ctx.lineTo(x+r, y+r); ctx.lineTo(x+r, y+r-a);
+  ctx.stroke();
+}
+function frame(now){
+  ctx.clearRect(0,0,W,H); ctx.fillStyle = C.bg; ctx.fillRect(0,0,W,H);
+  // station floor tiles
+  ctx.strokeStyle = '#18204A'; ctx.lineWidth = 1;
+  for(let x=0;x<W;x+=40){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=0;y<H;y+=40){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.fillStyle = C.muted; ctx.font = '10px "Press Start 2P", monospace'; ctx.textAlign = 'left';
+  ctx.fillText('KEPLER STATION · DECK 3 · 200 COLONISTS', 20, 26);
+  if(S){
+    const t = now/1000;
+    let sweep = -1, sweep2 = -1;
+    if(S.phase==='scan' || S.phase==='scan2'){
+      const p = Math.min(1, (now - S.t0)/(reduce?600:1800));
+      const x = 20 + p*(W-40);
+      if(S.phase==='scan') { sweep = x; S.people.forEach(q => { if(pos(q.i).x < x) q.scanned = true; }); }
+      else { sweep2 = x; S.people.forEach(q => { if(q.flag && pos(q.i).x < x) q.scanned2 = true; }); }
+      ctx.fillStyle = 'rgba(63,208,201,.16)'; ctx.fillRect(x-60, 40, 60, H-50);
+      ctx.fillStyle = C.teal; ctx.fillRect(x-3, 40, 6, H-50);
+      if(p >= 1){ const second = S.phase==='scan2'; S.phase = second ? 'guess2' : 'guess'; sfx('beep'); ctlGuess(second); }
+    }
+    let rv = 0; if(S.phase==='reveal'){ rv = Math.min(1, (now - S.t0)/(reduce?500:1600)); if(rv>=1){ S.phase='done'; setTimeout(finishRound, 500); } }
+    if(S.phase==='done') rv = 1;
+    const second = !!S.R.retest;
+    for(const q of S.people){
+      const {x, y} = pos(q.i); const bob = reduce ? 0 : Math.sin(t*2 + q.wob)*1.2;
+      const focus = S.R.ask==='neg' ? !q.flag : (second ? q.flag2 : q.flag);
+      let col = C.hidden, alpha = 1;
+      if(rv > 0){
+        const shown = (q.i % 20) / 20 < rv*1.1;
+        if(shown) col = q.sick ? C.sick : C.well;
+        if(shown && !focus) alpha = .28;
+      }
+      person(x, y + bob, col, alpha);
+      if(q.scanned && q.flag && !(S.R.ask==='neg' && rv>0)) brackets(x, y+2, C.teal);
+      if(q.scanned2 && q.flag2) brackets(x, y+2, C.yellow, 19, 2.5);
+    }
+    if(rv >= 1){
+      const T = truth(second);
+      ctx.fillStyle = 'rgba(7,9,26,.82)'; ctx.fillRect(W/2-190, H-64, 380, 46);
+      ctx.fillStyle = C.sick; ctx.font = '16px "Press Start 2P", monospace'; ctx.textAlign = 'center';
+      ctx.fillText(`${T.k} OF ${T.n} REALLY SICK`, W/2, H-34);
+    }
+    // legend
+    ctx.textAlign = 'left'; ctx.font = '600 12px Inter, sans-serif';
+    const L = [[C.hidden,'unknown'],[C.sick,'sick'],[C.well,'healthy']];
+    let lx = W-300; for(const [c, s] of L){ person(lx, 24, c); ctx.fillStyle = C.muted; ctx.fillText(s, lx+14, 28); lx += 80; }
+    brackets(W-30, 22, C.teal, 9, 2);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- sound ---------- */
+let AC = null, muted = false;
+try { muted = localStorage.getItem('kepler-muted') === '1'; } catch(e) {}
+function sfx(kind){
+  if(muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain(), n = AC.currentTime; o.connect(g); g.connect(AC.destination);
+    const set = {click:['square',660,660,.04,.05], scan:['sine',300,900,.06,1.6], beep:['square',1200,1200,.05,.12], reveal:['triangle',400,800,.08,.5], good:['triangle',520,1040,.12,.4], bad:['square',180,70,.1,.45]}[kind];
+    o.type=set[0]; o.frequency.setValueAtTime(set[1],n); o.frequency.exponentialRampToValueAtTime(set[2],n+set[4]); g.gain.setValueAtTime(set[3],n); g.gain.exponentialRampToValueAtTime(.001,n+set[4]); o.start(n); o.stop(n+set[4]);
+  } catch(e) {}
+}
+function soundIcon(){ const b = $('btnSound'); b.setAttribute('aria-label', muted?'Sound off':'Sound on'); b.style.opacity = muted ? .5 : 1; }
+$('btnSound').onclick = () => { muted = !muted; try { localStorage.setItem('kepler-muted', muted?'1':'0'); } catch(e) {} soundIcon(); };
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); $('btnScan') && $('btnScan').focus(); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+soundIcon(); newGame(); requestAnimationFrame(frame); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>
