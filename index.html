@@ -7,7 +7,7 @@
 <meta name="description" content="Prof. Abhishek Kumar Jha, SPJIMR: GenAI and agentic AI for managers, applied ML and predictive analytics, AI research methods.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400;1,7..72,500&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400;1,7..72,500&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600;700&display=swap">
 <style>
 /* Layout: a speaker-and-author site. Solid navy bar, full-bleed light hero with the portrait as background,
    then the HyperFrames expertise reel and alternating white and tinted bands. Titles of works are set in italic serif. */
@@ -285,6 +285,42 @@ footer .wrap{width:100%}
   .hero.office .stage{min-height:240px}
 }
 @media (prefers-reduced-motion:reduce){.scrollcue{animation:none}.portrait img{transition:none}}
+/* Games: an arcade in space */
+.arcade{--sp:#07091A;--sp-ink:#FFF3D6;--sp-muted:#B4BCE0;--sp-teal:#3FD0C9;--sp-amber:#F5B841;--sp-panel:#141B3D;--sp-line:#2A3466;
+  background-color:var(--sp);color:var(--sp-ink);padding-block:clamp(36px,6vw,64px) clamp(48px,7vw,80px);min-height:calc(100svh - var(--bar));
+  background-image:radial-gradient(1.5px 1.5px at 24px 40px,#fff 60%,transparent 61%),radial-gradient(1px 1px at 140px 90px,#fff 60%,transparent 61%),radial-gradient(2px 2px at 210px 180px,#cfd6ff 60%,transparent 61%),radial-gradient(1px 1px at 80px 210px,#fff 60%,transparent 61%),radial-gradient(1.5px 1.5px at 180px 20px,#fff 60%,transparent 61%);
+  background-size:240px 240px}
+.arc-head{max-width:760px}
+.arc-kick{margin:0;font-family:'Press Start 2P',monospace;font-size:11px;color:var(--sp-teal);letter-spacing:.06em}
+.arc-head h1{margin:14px 0 0;font-family:Bungee,sans-serif;font-weight:400;font-size:clamp(2.3rem,6vw,4.2rem);line-height:1;color:var(--sp-ink);text-shadow:4px 4px 0 var(--sp-amber),8px 8px 0 #000;transform:rotate(-2deg);transform-origin:left}
+.arc-head p:last-child{margin:22px 0 0;font-size:1.08rem;line-height:1.6;color:var(--sp-muted)}
+.arc-sub{display:flex;align-items:center;gap:12px;margin:clamp(34px,5vw,52px) 0 18px;font-family:'Press Start 2P',monospace;font-weight:400;font-size:14px;color:var(--sp-ink);letter-spacing:.04em}
+.arc-sub .dot{width:12px;height:12px;border-radius:50%;background:var(--sp-muted)}
+.arc-sub .dot.live{background:#B6E35A;box-shadow:0 0 0 4px rgba(182,227,90,.25)}
+.arc-grid{display:grid;gap:clamp(16px,2.4vw,26px)}
+.arc-grid.now{grid-template-columns:repeat(2,minmax(0,1fr))}
+.arc-grid.soon{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:760px){.arc-grid.now{grid-template-columns:minmax(0,1fr)}.arc-grid.soon{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:460px){.arc-grid.soon{grid-template-columns:minmax(0,1fr)}}
+.arc-card{background:var(--sp-panel);border:3px solid var(--sp-line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.arc-grid.now .arc-card{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1fr)}
+@media (max-width:1000px){.arc-grid.now .arc-card{grid-template-columns:minmax(0,1fr)}}
+.arc-poster{position:relative;display:block;background:#000;overflow:hidden}
+.arc-poster img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;transition:transform .25s}
+a.arc-poster:hover img{transform:scale(1.03)}
+.arc-grid.soon .arc-poster img{filter:saturate(.75) brightness(.8)}
+.arc-sticker{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#FFE27A;color:#07091A;font-family:Bungee,sans-serif;font-size:clamp(1.1rem,2.4vw,1.6rem);padding:10px 18px;border:4px solid #000;box-shadow:6px 6px 0 #000;white-space:nowrap}
+.arc-body{padding:18px 20px 22px;display:flex;flex-direction:column;gap:10px}
+.arc-tag{font-family:'Press Start 2P',monospace;font-size:9px;line-height:1.6;color:var(--sp-teal)}
+.arc-body h3{margin:0;font-family:Bungee,sans-serif;font-weight:400;font-size:1.45rem;line-height:1.05;color:var(--sp-ink)}
+.arc-body p{margin:0;color:var(--sp-muted);font-size:.98rem;line-height:1.55}
+.arc-play{margin-top:auto;align-self:flex-start;font-family:Bungee,sans-serif;font-size:1.15rem;background:var(--sp-amber);color:#07091A;text-decoration:none;padding:12px 22px;border-radius:12px;box-shadow:0 5px 0 #A8471A}
+.arc-play:hover{background:#FFD27A}
+.arc-play:active{transform:translateY(4px);box-shadow:0 1px 0 #A8471A}
+.arc-play:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.arc-note{margin:clamp(30px,4vw,44px) 0 0;color:var(--sp-muted);font-size:1rem}
+.arc-note a{color:var(--sp-teal)}
+@media (prefers-reduced-motion:reduce){.arc-poster img{transition:none}}
 </style>
 <link rel="stylesheet" href="walker.css?v=mk4">
 <link rel="stylesheet" href="resources.css?v=sy3">
@@ -298,6 +334,7 @@ footer .wrap{width:100%}
       <a href="#research" data-v="research">Research</a>
       <a href="#programmes" data-v="programmes"><span class="full">AI </span>Programmes</a>
       <a href="#resources" data-v="resources"><span class="full">Teaching </span>Resources</a>
+      <a href="#games" data-v="games">Games</a>
       <a href="#contact" data-v="contact">Contact</a>
     </nav>
   </div>
@@ -1347,6 +1384,55 @@ Start by asking: &quot;What task would you like help with?&quot;
 </div>
 
 <!-- ================= CONTACT ================= -->
+<div class="view" id="v-games" hidden>
+  <section class="arcade" aria-labelledby="arc-h">
+    <div class="wrap">
+      <div class="arc-head">
+        <p class="arc-kick">AI ARCADE · INSERT CURIOSITY</p>
+        <h1 id="arc-h">Learn AI by playing</h1>
+        <p>Short space games that teach machine learning, probability and generative AI. Each one runs in your browser: free, no login, nothing to install.</p>
+      </div>
+      <h2 class="arc-sub"><span class="dot live" aria-hidden="true"></span>Now playing</h2>
+      <div class="arc-grid now">
+        <article class="arc-card">
+          <a class="arc-poster" href="games/algorithm-armada/" tabindex="-1" aria-hidden="true"><img src="games/posters/algorithm-armada.webp" alt="" width="600" height="900" loading="lazy"></a>
+          <div class="arc-body">
+            <span class="arc-tag">No. 01 · 15 min · Machine learning</span>
+            <h3>Algorithm Armada</h3>
+            <p>Read each alien fleet and pick the algorithm that beats it: classify, predict, cluster or hunt the impostor.</p>
+            <a class="arc-play" href="games/algorithm-armada/">Play now <span aria-hidden="true">▶</span></a>
+          </div>
+        </article>
+        <article class="arc-card">
+          <a class="arc-poster" href="games/kepler-outbreak/" tabindex="-1" aria-hidden="true"><img src="games/posters/kepler-outbreak.webp" alt="" width="600" height="900" loading="lazy"></a>
+          <div class="arc-body">
+            <span class="arc-tag">No. 02 · 10 min · Probability</span>
+            <h3>Outbreak on Kepler Station</h3>
+            <p>The scanner says positive. Are they really sick? Five rounds of gut feeling against Bayes' rule.</p>
+            <a class="arc-play" href="games/kepler-outbreak/">Play now <span aria-hidden="true">▶</span></a>
+          </div>
+        </article>
+      </div>
+      <h2 class="arc-sub"><span class="dot" aria-hidden="true"></span>Coming soon</h2>
+      <div class="arc-grid soon">
+        <article class="arc-card">
+          <div class="arc-poster"><img src="games/posters/fraud-gate.webp" alt="Poster for The Fraud Gate" width="600" height="900" loading="lazy"><span class="arc-sticker">Coming soon</span></div>
+          <div class="arc-body"><span class="arc-tag">No. 03 · Classification</span><h3>The Fraud Gate</h3><p>Set the alarm threshold. Zap the fraudsters, not the customers.</p></div>
+        </article>
+        <article class="arc-card">
+          <div class="arc-poster"><img src="games/posters/rover-fog.webp" alt="Poster for Rover in the Fog" width="600" height="900" loading="lazy"><span class="arc-sticker">Coming soon</span></div>
+          <div class="arc-body"><span class="arc-tag">No. 04 · Optimisation</span><h3>Rover in the Fog</h3><p>Feel the slope and find the lowest valley: gradient descent at the wheel.</p></div>
+        </article>
+        <article class="arc-card">
+          <div class="arc-poster"><img src="games/posters/next-word-oracle.webp" alt="Poster for Next-Word Oracle" width="600" height="900" loading="lazy"><span class="arc-sticker">Coming soon</span></div>
+          <div class="arc-body"><span class="arc-tag">No. 05 · Generative AI</span><h3>Next-Word Oracle</h3><p>Turn the temperature dial and watch a language model guess, one word at a time.</p></div>
+        </article>
+      </div>
+      <p class="arc-note">Using these in class? They work on laptops and phones, and each takes one sitting. <a href="#contact">Tell me how it went.</a></p>
+    </div>
+  </section>
+</div>
+
 <div class="view" id="v-contact" hidden>
   <section class="phead"><div class="wrap"><p class="kicker">Contact</p><h1>Planning an AI programme, keynote or research collaboration?</h1></div></section>
   <section class="band">
@@ -1370,7 +1456,7 @@ Start by asking: &quot;What task would you like help with?&quot;
 
 <script>
 (function(){
-  var VIEWS = ['home','about','research','programmes','resources','contact'];
+  var VIEWS = ['home','about','research','programmes','resources','games','contact'];
   function show(){
     var v = (location.hash || '#home').slice(1).split('/')[0];
     if (VIEWS.indexOf(v) < 0) v = 'home';
@@ -1399,7 +1485,7 @@ Start by asking: &quot;What task would you like help with?&quot;
   show();
 })();
 </script>
-<script src="walker.js?v=mk5" defer></script>
+<script src="walker.js?v=gm1" defer></script>
 <script src="resources.js?v=sy1" defer></script>
 </body>
 </html>

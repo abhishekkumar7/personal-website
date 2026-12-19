@@ -24,6 +24,7 @@
     research: { costume: 'scientist', line: ['research', 'Lab coat on! Click any paper title to read it.'] },
     programmes: { costume: 'teacher', line: ['programmes', 'Class is in session. Pick a programme, and hover over me for my email.'] },
     resources: { costume: 'teacher', line: ['resources', 'Tools for your own classroom. Pick one to open it.'] },
+    games: { costume: 'casual', line: ['games', 'Welcome to the arcade! Pick a game and press start.'] },
     contact: { costume: 'board', line: ['contact', "Here's my board. Copy my email, and let's talk."] }
   };
   var SECTION = {
