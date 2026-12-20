@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Fraud Gate</title>
+<meta name="description" content="A browser game about classification thresholds: zap the fraudsters, not the customers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Inter:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root{--acc:#FF8A3D;--acc-dark:#A8471A}
+.hist{width:100%;height:auto;display:block;background:#0B1030;border-radius:10px}
+.cm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cm div{border-radius:12px;padding:12px;background:var(--panel2);border:2px solid var(--line)}
+.cm b{display:block;font-family:'Press Start 2P',monospace;font-size:18px;margin-bottom:6px}
+.cm span{font-size:14px;color:var(--muted)}
+.cm .tp b{color:var(--lime)} .cm .fn b{color:var(--orange)} .cm .fp b{color:var(--yellow)} .cm .tn b{color:var(--blue)}
+.curve{width:100%;height:auto;background:#0B1030;border-radius:10px}
+.readout{display:flex;gap:10px;flex-wrap:wrap}
+.readout span{background:var(--panel2);border-radius:8px;padding:6px 10px;font-size:14px}
+.readout b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="hud">
+  <a class="logo" href="../../#games">The Fraud Gate</a>
+  <span class="stat">DAY <b id="hDay">1/4</b></span>
+  <span class="stat">SCORE <b id="hScore">0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+
+<main class="wrap">
+  <div class="field"><canvas id="cv" aria-label="Payments moving through the fraud gate"></canvas></div>
+  <aside class="side" aria-live="polite">
+    <span class="tag" id="sTag">DAY 1 OF 4</span>
+    <h2 id="sName"></h2>
+    <p id="sStory"></p>
+    <div id="sChips" style="display:flex;flex-direction:column;gap:8px"></div>
+  </aside>
+  <section class="control" id="ctl">
+    <div class="q">Last week's payments, scored by the fraud model. <em>Set the gate.</em></div>
+    <svg class="hist" id="hist" viewBox="0 0 600 170" role="img" aria-label="Histogram of last week's fraud scores"></svg>
+    <div class="row"><input type="range" id="th" min="0" max="100" value="50" aria-label="Gate threshold: payments scoring at or above this are blocked"><span class="big-num" id="thv">50</span></div>
+    <div class="readout" id="readout"></div>
+    <div class="row"><button class="go" id="btnRun" type="button">OPEN THE GATE</button><span class="hint">Payments scoring at or above the gate get zapped and held.</span></div>
+  </section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <span class="pill">AI GAMES · No. 03</span>
+    <h1>The Fraud Gate</h1>
+    <p>Every payment on the station gets a fraud score from 0 to 100. You decide where the gate sits. Too low and you zap honest customers. Too high and fraudsters walk through.</p>
+    <div class="steps">
+      <div class="step"><span>1</span>Read today's costs</div>
+      <div class="step"><span>2</span>Slide the gate</div>
+      <div class="step"><span>3</span>Count the damage</div>
+    </div>
+    <div class="row"><button class="go" id="btnStart" type="button">PRESS START</button></div>
+    <p class="hint">4 days. The closer you get to the cheapest possible gate, the more points.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal">
+    <span class="pill" id="rPts">+100</span>
+    <h2 id="rTitle">Sharp gate!</h2>
+    <div class="cm" id="rCm"></div>
+    <div class="stats" id="rStats"></div>
+    <svg class="curve" id="rCurve" viewBox="0 0 600 200" role="img" aria-label="Total cost at every gate setting"></svg>
+    <div class="lesson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><p id="rLesson"></p></div>
+    <div class="row"><button class="go" id="btnNext" type="button">NEXT DAY</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal">
+    <span class="pill" id="eRank">RANK</span>
+    <h1>Gate closed</h1>
+    <p id="eScore"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="go" id="btnAgain" type="button">PLAY AGAIN</button><a class="go ghost" style="text-decoration:none" href="../../#games">MORE GAMES</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, reduce, show, hide, say, sfx, soundButton, canvas, rng, gauss, clamp, stars} = Arcade;
+const RS = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const ICON = {
+  fraud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 12h4" /><circle cx="16" cy="12" r="1.5" fill="currentColor"/></svg>',
+  cost:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 5h10M7 9h10M9 5c4 0 4 8 0 8H7l7 7"/></svg>',
+  angry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 16c2-2 6-2 8 0M8 9l2 1M16 9l-2 1"/></svg>',
+  rule:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/></svg>'
+};
+const DAYS = [
+  { name:'Ordinary Tuesday', story:'A normal day on the station. About 1 in 10 payments is a fraud attempt. A fraud that slips through costs the bank its full value. A blocked honest customer costs a support call.',
+    rate:.10, fMu:67, fSd:13, gMu:33, gSd:14, miss:5000, fa:500,
+    lesson:'Missing a fraud costs ten times more than a false alarm, so the cheapest gate sits lower than the middle. The right threshold depends on the costs, not on the model alone.' },
+  { name:'Festival Sale', story:'The festival sale is on. Blocking an honest shopper now costs far more: they abandon a full cart and complain online. Fraud costs the same as before.',
+    rate:.10, fMu:67, fSd:13, gMu:33, gSd:14, miss:5000, fa:3000,
+    lesson:'Same model, same scores, but false alarms got expensive, so the best gate moved up. You trade some recall (fraud caught) for precision (fewer innocent people zapped).' },
+  { name:'Fraud Wave', story:'A fraud ring is attacking. More than a third of today\'s payments are fraud attempts. False alarms are back to their normal cost.',
+    rate:.35, fMu:67, fSd:13, gMu:33, gSd:14, miss:5000, fa:500,
+    lesson:'When fraud is common, a high score is very likely real, and every miss hurts. The best gate drops. The base rate changes the best threshold, just like the costs do.' },
+  { name:'New Scam', story:'Scammers changed tactics overnight. Their payments now look more normal, so the model scores them lower. The regulator also says: catch at least 80% of all fraud today.',
+    rate:.15, fMu:54, fSd:13, gMu:33, gSd:14, miss:5000, fa:500, minRecall:.8, drift:true,
+    lesson:'The histogram showed last week\'s scammers, not today\'s. When the world shifts, a threshold tuned on old data fails. Watch for drift, and re-check the gate against fresh outcomes.' }
+];
+
+/* ---------- data ---------- */
+function makeDay(D, seed, n, old){
+  const r = rng(seed), out = [];
+  for (let i = 0; i < n; i++){
+    const fraud = r() < D.rate;
+    const mu = fraud ? (old && D.drift ? 67 : D.fMu) : D.gMu, sd = fraud ? D.fSd : D.gSd;
+    out.push({fraud, s: Math.round(clamp(mu + gauss(r)*sd, 0, 99))});
+  }
+  return out;
+}
+function tally(data, T){
+  let tp=0, fn=0, fp=0, tn=0;
+  for (const p of data){ const blocked = p.s >= T; if (p.fraud) blocked ? tp++ : fn++; else blocked ? fp++ : tn++; }
+  return {tp, fn, fp, tn};
+}
+function cost(D, c){ return c.fn*D.miss + c.fp*D.fa; }
+function recall(c){ return (c.tp + c.fn) ? c.tp/(c.tp + c.fn) : 1; }
+function precision(c){ return (c.tp + c.fp) ? c.tp/(c.tp + c.fp) : 1; }
+function costCurve(D, data){
+  const arr = [];
+  for (let T = 0; T <= 100; T++){ const c = tally(data, T); arr.push({T, c, cost: cost(D, c), ok: !D.minRecall || recall(c) >= D.minRecall}); }
+  return arr;
+}
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {d:0, score:0, log:[]}; loadDay(); }
+function loadDay(){
+  const D = DAYS[S.d];
+  S.D = D; S.train = makeDay(D, 900 + S.d*7, 500, true); S.today = makeDay(D, 77 + S.d*31, 90, false);
+  S.phase = 'set'; S.cards = []; S.t0 = 0; S.zaps = [];
+  $('sTag').textContent = `DAY ${S.d+1} OF ${DAYS.length}`;
+  $('sName').textContent = D.name; $('sStory').textContent = D.story;
+  const chips = [[ICON.fraud, `${Math.round(D.rate*100)} in 100 payments are fraud`, D.drift ? 'and they look different today' : 'on a typical day like this'],
+    [ICON.cost, `Missed fraud: ${RS(D.miss)}`, 'lost for every fraud that gets through'],
+    [ICON.angry, `False alarm: ${RS(D.fa)}`, 'for every honest customer you block']];
+  if (D.minRecall) chips.push([ICON.rule, `Regulator: catch ${D.minRecall*100}% of fraud`, 'or the day counts as a fail']);
+  $('sChips').innerHTML = chips.map(([i,t,s]) => `<div class="chip">${i}<span>${t}<small>${s}</small></span></div>`).join('');
+  $('hDay').textContent = `${S.d+1}/${DAYS.length}`; $('hScore').textContent = S.score;
+  $('btnRun').disabled = false; $('th').disabled = false;
+  updateHist();
+  say(`Day ${S.d+1}: ${D.name}. ${D.story}`);
+}
+function updateHist(){
+  const T = +$('th').value; $('thv').textContent = T;
+  const bins = Array.from({length:20}, () => [0,0]);
+  for (const p of S.train) bins[Math.min(19, Math.floor(p.s/5))][p.fraud?1:0]++;
+  const max = Math.max(...bins.map(b => Math.max(b[0], b[1]*3)));
+  const bw = 600/20, H = 130, top = 12;
+  let g = '';
+  bins.forEach((b, i) => {
+    const hg = b[0]/max*H, hf = b[1]*3/max*H;
+    g += `<rect x="${i*bw+2}" y="${top+H-hg}" width="${bw-4}" height="${hg}" fill="#5AA9FF" opacity=".75"/>`;
+    g += `<rect x="${i*bw+6}" y="${top+H-hf}" width="${bw-12}" height="${hf}" fill="#FF8A3D" opacity=".9"/>`;
+  });
+  const x = T/100*600;
+  g += `<rect x="${x}" y="0" width="${600-x}" height="${top+H}" fill="#FF8A3D" opacity=".08"/><line x1="${x}" y1="0" x2="${x}" y2="${top+H}" stroke="#FFF3D6" stroke-width="3"/>`;
+  g += `<text x="${Math.min(x+6, 540)}" y="${top+12}" fill="#FFF3D6" font-family="'Press Start 2P',monospace" font-size="10">GATE</text>`;
+  g += `<text x="4" y="164" fill="#AEB6D9" font-size="12" font-family="Inter">0 · safe-looking</text><text x="596" y="164" fill="#AEB6D9" font-size="12" font-family="Inter" text-anchor="end">risky-looking · 100</text>`;
+  g += `<rect x="200" y="148" width="10" height="10" fill="#5AA9FF"/><text x="214" y="157" fill="#AEB6D9" font-size="12" font-family="Inter">honest</text><rect x="270" y="148" width="10" height="10" fill="#FF8A3D"/><text x="284" y="157" fill="#AEB6D9" font-size="12" font-family="Inter">fraud (bars 3x taller)</text>`;
+  $('hist').innerHTML = g;
+  const c = tally(S.train, T), nf = c.tp + c.fn, ng = c.fp + c.tn;
+  $('readout').innerHTML = `<span>Last week this gate caught <b>${Math.round(100*c.tp/Math.max(1,nf))}%</b> of fraud</span><span>and blocked <b>${Math.round(100*c.fp/Math.max(1,ng))}</b> of every 100 honest customers</span>`;
+}
+
+/* ---------- run ---------- */
+function run(){
+  if (S.phase !== 'set') return;
+  S.T = +$('th').value; S.phase = 'run'; S.t0 = performance.now();
+  $('btnRun').disabled = true; $('th').disabled = true; sfx('click');
+  S.cards = S.today.map((p, i) => ({...p, i, x: -60 - i*62, y: 0, state: 'move'}));
+}
+function finish(){
+  const D = S.D, c = tally(S.today, S.T), yours = cost(D, c), curve = costCurve(D, S.today);
+  const valid = curve.filter(v => v.ok), best = valid.reduce((a, b) => b.cost < a.cost ? b : a, valid[0]);
+  const failed = D.minRecall && recall(c) < D.minRecall;
+  const worst = Math.max(...curve.map(v => v.cost)), range = Math.max(1, worst - best.cost);
+  let pts = failed ? 10 : Math.round(100 * Math.pow(clamp(1 - (yours - best.cost)/range, 0, 1), 2));
+  S.score += pts; $('hScore').textContent = S.score;
+  const T = failed ? ['REGULATOR FINE!', '#FF8A3D'] : pts >= 90 ? ['SHARP GATE!', '#B6E35A'] : pts >= 60 ? ['NOT BAD', '#FFE27A'] : ['COSTLY GATE', '#FF8A3D'];
+  $('rTitle').textContent = T[0]; $('rTitle').style.color = T[1];
+  $('rPts').textContent = `+${pts} POINTS`;
+  $('rCm').innerHTML = `<div class="tp"><b>${c.tp}</b><span>frauds zapped (caught)</span></div><div class="fn"><b>${c.fn}</b><span>frauds that slipped through</span></div><div class="fp"><b>${c.fp}</b><span>honest customers zapped (false alarms)</span></div><div class="tn"><b>${c.tn}</b><span>honest customers waved through</span></div>`;
+  $('rStats').innerHTML = `<div><b>${Math.round(recall(c)*100)}%</b><span>recall: share of fraud caught</span></div><div><b>${Math.round(precision(c)*100)}%</b><span>precision: zapped who were really fraud</span></div><div><b>${RS(yours)}</b><span>your cost at gate ${S.T}</span></div><div><b>${RS(best.cost)}</b><span>cheapest possible, gate ${best.T}</span></div>`;
+  drawCurve(curve, S.T, best.T, D);
+  let lesson = D.lesson; if (failed) lesson = `You caught only ${Math.round(recall(c)*100)}% of fraud, below the regulator's 80%. ` + lesson;
+  $('rLesson').textContent = lesson;
+  S.log.push({name:D.name, T:S.T, best:best.T, pts});
+  $('btnNext').textContent = S.d === DAYS.length-1 ? 'SEE RESULTS' : 'NEXT DAY';
+  sfx(pts >= 60 ? 'good' : 'bad'); show('ovResult');
+  say(`${T[0]} Your gate ${S.T} cost ${RS(yours)}. The cheapest gate was ${best.T} at ${RS(best.cost)}.`);
+}
+function drawCurve(curve, T, bestT, D){
+  const max = Math.max(...curve.map(v => v.cost)) || 1, L = 50, R = 590, top = 16, bot = 165;
+  const X = t => L + t/100*(R-L), Y = v => bot - v/max*(bot-top);
+  let g = `<line x1="${L}" y1="${bot}" x2="${R}" y2="${bot}" stroke="#2A3466" stroke-width="2"/>`;
+  if (D.minRecall){ const bad = curve.filter(v => !v.ok); if (bad.length){ const x0 = X(bad[0].T); g += `<rect x="${x0}" y="${top}" width="${R-x0}" height="${bot-top}" fill="#FF8A3D" opacity=".12"/><text x="${x0+6}" y="${top+14}" fill="#FF8A3D" font-size="12" font-family="Inter">below 80% recall</text>`; } }
+  g += `<polyline fill="none" stroke="#FFF3D6" stroke-width="3" points="${curve.map(v => X(v.T)+','+Y(v.cost)).join(' ')}"/>`;
+  g += `<line x1="${X(bestT)}" y1="${top}" x2="${X(bestT)}" y2="${bot}" stroke="#B6E35A" stroke-width="3" stroke-dasharray="6 5"/><text x="${X(bestT)+5}" y="${bot-8}" fill="#B6E35A" font-size="12" font-family="Inter" font-weight="700">best ${bestT}</text>`;
+  g += `<line x1="${X(T)}" y1="${top}" x2="${X(T)}" y2="${bot}" stroke="#FF8A3D" stroke-width="3"/><text x="${X(T)+5}" y="${top+30}" fill="#FF8A3D" font-size="12" font-family="Inter" font-weight="700">you ${T}</text>`;
+  g += `<text x="${L}" y="190" fill="#AEB6D9" font-size="12" font-family="Inter">gate 0</text><text x="${R}" y="190" fill="#AEB6D9" font-size="12" font-family="Inter" text-anchor="end">gate 100</text><text x="${(L+R)/2}" y="190" fill="#AEB6D9" font-size="12" font-family="Inter" text-anchor="middle">total cost at each gate setting</text>`;
+  $('rCurve').innerHTML = g;
+}
+function next(){ hide('ovResult'); if (S.d === DAYS.length-1) return endGame(); S.d++; loadDay(); }
+function endGame(){
+  const max = DAYS.length*100, rank = S.score >= max*.85 ? 'CHIEF RISK OFFICER' : S.score >= max*.65 ? 'FRAUD ANALYST' : S.score >= max*.4 ? 'GATEKEEPER' : 'TRAINEE';
+  $('eRank').textContent = 'RANK: ' + rank;
+  $('eScore').textContent = `Final score ${S.score} of ${max}. The best gate moved every day: with the costs, with the base rate, and with drift.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span><b>${l.name}</b></span><span>your gate ${l.T} · best ${l.best} <em>+${l.pts}</em></span></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- drawing ---------- */
+const W = 800, H = 380, ctx = canvas('cv', W, H), GATE = 470, LANE = 210;
+function card(x, y, col, mask, s, alpha){
+  ctx.save(); ctx.globalAlpha = alpha == null ? 1 : alpha; ctx.translate(x, y);
+  ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.roundRect(-26, -17, 52, 34, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(-26, -9, 52, 6);
+  if (mask){ ctx.fillStyle = '#000'; ctx.beginPath(); ctx.roundRect(-4, 0, 26, 11, 5); ctx.fill(); ctx.fillStyle = '#FFF3D6'; ctx.fillRect(2, 4, 4, 4); ctx.fillRect(13, 4, 4, 4); }
+  if (s != null){ ctx.fillStyle = '#07091A'; ctx.font = '9px "Press Start 2P", monospace'; ctx.textAlign = 'left'; ctx.fillText(s, -20, 12); }
+  ctx.restore();
+}
+function frame(now){
+  const t = now/1000;
+  ctx.fillStyle = '#0B1030'; ctx.fillRect(0, 0, W, H); stars(ctx, W, H, t, 5);
+  // conveyor
+  ctx.fillStyle = '#141B3D'; ctx.fillRect(0, LANE-34, W, 68);
+  ctx.strokeStyle = '#2A3466'; ctx.lineWidth = 2; for (let x = (t*60)%40 - 40; x < W; x += 40){ ctx.beginPath(); ctx.moveTo(x, LANE+34); ctx.lineTo(x+20, LANE+34); ctx.stroke(); }
+  // bins
+  ctx.fillStyle = '#1B2350'; ctx.fillRect(GATE-70, 300, 140, 64); ctx.fillStyle = '#AEB6D9'; ctx.font = '10px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.fillText('HELD', GATE, 352);
+  ctx.fillText('APPROVED', 720, LANE-50);
+  if (S){
+    const T = S.phase === 'set' ? +$('th').value : S.T;
+    // gate pylons and beam
+    ctx.fillStyle = '#2A3466'; ctx.fillRect(GATE-14, LANE-110, 28, 70); ctx.fillRect(GATE-14, LANE+40, 28, 60);
+    const glow = S.phase === 'run' ? .6 + .4*Math.sin(t*20) : 1;
+    ctx.globalAlpha = reduce ? 1 : glow; ctx.fillStyle = '#FF8A3D'; ctx.fillRect(GATE-4, LANE-40, 8, 80); ctx.globalAlpha = 1;
+    ctx.fillStyle = '#FFF3D6'; ctx.font = '12px "Press Start 2P", monospace'; ctx.fillText('GATE ' + T, GATE, LANE-120);
+    let done = S.phase === 'run';
+    if (S.phase === 'run'){
+      const dt = Math.min(50, now - (S.last || now)); S.last = now; const v = (reduce ? 1.6 : 1) * dt * .95;
+      for (const c of S.cards){
+        if (c.state === 'move'){ c.x += v; if (c.x >= GATE - 30){ if (c.s >= S.T){ c.state = 'drop'; S.zaps.push({x:GATE, y:LANE, life:1}); sfx('zap'); } else c.state = 'pass'; } }
+        else if (c.state === 'pass'){ c.x += v; }
+        else if (c.state === 'drop'){ c.y += v*.9; if (c.y > 105) c.state = 'held'; }
+        if (c.state === 'move' || (c.state === 'pass' && c.x < W + 40) || c.state === 'drop') done = false;
+      }
+      if (done){ S.phase = 'done'; setTimeout(finish, 500); }
+    } else S.last = null;
+    for (const c of S.cards){
+      if (c.state === 'held') continue;
+      if (c.x < -40 || c.x > W + 40) continue;
+      const known = c.state !== 'move';
+      card(c.x, LANE + c.y, known ? (c.fraud ? '#FF8A3D' : '#5AA9FF') : '#C9CDE3', known && c.fraud, c.s, c.state === 'drop' ? 1 - c.y/120 : 1);
+    }
+    if (S.cards.length){
+      const held = S.cards.filter(c => c.state === 'held' || c.state === 'drop');
+      ctx.fillStyle = '#FFF3D6'; ctx.font = '10px "Press Start 2P", monospace';
+      ctx.fillText(`${held.filter(c => c.fraud).length} FRAUD · ${held.filter(c => !c.fraud).length} HONEST`, GATE, 322);
+      const passed = S.cards.filter(c => c.state === 'pass' && c.x > GATE);
+      ctx.fillText(`${passed.filter(c => !c.fraud).length} OK · ${passed.filter(c => c.fraud).length} FRAUD`, 700, LANE+60);
+    }
+    S.zaps = S.zaps.filter(z => (z.life -= .05) > 0);
+    for (const z of S.zaps){ ctx.globalAlpha = z.life; ctx.strokeStyle = '#FFE27A'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(z.x, z.y-60); ctx.lineTo(z.x-10, z.y-20); ctx.lineTo(z.x+8, z.y-18); ctx.lineTo(z.x-4, z.y+20); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (S.phase === 'set'){ ctx.fillStyle = '#AEB6D9'; ctx.font = '600 15px Inter, sans-serif'; ctx.fillText('Set the gate below, then open it. 90 payments are waiting.', W/2, 44); }
+  }
+  requestAnimationFrame(frame);
+}
+if (!CanvasRenderingContext2D.prototype.roundRect){ CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h){ this.rect(x, y, w, h); }; }
+
+$('th').oninput = () => { if (S && S.phase === 'set') updateHist(); };
+$('btnRun').onclick = run;
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); $('th').focus(); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); $('th').value = 50; newGame(); };
+soundButton('btnSound'); newGame(); requestAnimationFrame(frame); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>

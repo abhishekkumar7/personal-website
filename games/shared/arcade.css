@@ -1,0 +1,59 @@
+/* Shared arcade look for the AI Games (space theme) */
+:root{--bg:#07091A;--panel:#141B3D;--panel2:#1B2350;--line:#2A3466;--ink:#FFF3D6;--muted:#AEB6D9;--teal:#3FD0C9;--amber:#F5B841;--orange:#FF8A3D;--blue:#5AA9FF;--lime:#B6E35A;--purple:#B48CFF;--yellow:#FFE27A;--acc:var(--amber);--acc-dark:#A8471A}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+.hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 16px;border-bottom:2px solid var(--line);font-family:'Press Start 2P',monospace;font-size:11px}
+.hud .logo{font-family:Bungee,sans-serif;font-size:18px;color:var(--acc);margin-right:auto;text-decoration:none}
+.stat{color:var(--muted);display:flex;gap:8px;align-items:center}.stat b{color:var(--ink);font-weight:400}
+.iconbtn{background:var(--panel);border:2px solid var(--line);border-radius:8px;min-width:44px;height:40px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;font-family:'Press Start 2P',monospace;font-size:10px}
+.iconbtn:hover{border-color:var(--acc)}
+.iconbtn svg{width:18px;height:18px}
+.wrap{max-width:1180px;margin:0 auto;padding:14px 16px 28px;display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px}
+@media (max-width:880px){.wrap{grid-template-columns:minmax(0,1fr)}.wrap > .side{order:3}}
+@media (min-width:881px){.wrap > .side{grid-column:2;grid-row:1/span 2;align-self:start}.wrap > .control{grid-column:1}}
+.field{align-self:start;position:relative;border:3px solid var(--line);border-radius:18px;overflow:hidden;background:#0B1030}
+.field canvas{display:block;width:100%;height:auto}
+.side{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.side .tag{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--acc)}
+.side h2{margin:0;font-family:Bungee,sans-serif;font-weight:400;font-size:26px;line-height:1.05}
+.side p{margin:0;font-size:16px;line-height:1.45;color:#D7DCF2}
+.chip{display:flex;gap:10px;align-items:center;background:var(--panel2);border-radius:10px;padding:9px 12px;font-size:15px;font-weight:600}
+.chip svg{width:22px;height:22px;flex-shrink:0;color:var(--acc)}
+.chip small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.control{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.control .q{font-family:Bungee,sans-serif;font-size:21px;line-height:1.2}
+.control .q em{font-style:normal;color:var(--acc)}
+.row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+input[type=range]{flex:1;min-width:200px;accent-color:var(--acc);height:36px}
+.big-num{font-family:'Press Start 2P',monospace;font-size:20px;color:var(--acc);min-width:90px;text-align:right}
+.go{font-family:Bungee,sans-serif;font-size:21px;background:var(--acc);color:#07091A;border:0;border-radius:14px;padding:12px 26px;cursor:pointer;box-shadow:0 5px 0 var(--acc-dark)}
+.go.alt{background:var(--teal);box-shadow:0 5px 0 #1D7C78}
+.go.ghost{background:var(--panel2);color:var(--ink);box-shadow:0 5px 0 #0B1030;border:2px solid var(--line)}
+.go:disabled{background:#3A4170;color:#8D95BE;box-shadow:0 5px 0 #222A55;cursor:not-allowed}
+.go:not(:disabled):active{transform:translateY(4px);box-shadow:0 1px 0 var(--acc-dark)}
+.go:focus-visible,.iconbtn:focus-visible,.ghostbtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.hint{font-size:14px;color:var(--muted)}
+.toggle{display:inline-flex;align-items:center;gap:8px;background:var(--panel2);border:2px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:600;font-size:15px}
+.toggle input{width:18px;height:18px;accent-color:var(--acc)}
+.overlay{position:fixed;inset:0;background:rgba(5,8,22,.88);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;overflow:auto}
+.overlay[hidden]{display:none}
+.modal{background:var(--panel);border:3px solid var(--line);border-radius:18px;max-width:680px;width:100%;padding:24px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 32px);overflow:auto}
+.modal h1,.modal h2{margin:0;font-family:Bungee,sans-serif;font-weight:400;line-height:1}
+.modal h1{font-size:clamp(32px,7vw,54px);color:var(--acc);text-shadow:4px 4px 0 #000}
+.modal h2{font-size:clamp(26px,6vw,40px)}
+.modal p{margin:0;font-size:17px;line-height:1.5;color:#D7DCF2}
+.pill{align-self:flex-start;font-family:'Press Start 2P',monospace;font-size:10px;padding:8px 10px;border-radius:6px;background:var(--panel2);color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.step{background:var(--panel2);border-radius:12px;padding:12px;font-weight:600;font-size:15px;display:flex;flex-direction:column;gap:6px}
+.step span{font-family:'Press Start 2P',monospace;font-size:12px;color:var(--acc)}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+.lesson{display:flex;gap:12px;align-items:flex-start;background:#1E2A1A;border:2px solid var(--lime);border-radius:12px;padding:12px}
+.lesson svg{width:28px;height:28px;color:var(--lime);flex-shrink:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.stats div{background:var(--panel2);border-radius:12px;padding:10px 12px}
+.stats b{display:block;font-family:'Press Start 2P',monospace;font-size:16px;margin-bottom:6px}
+.stats span{font-size:13px;color:var(--muted)}
+.log div{display:flex;justify-content:space-between;gap:10px;font-size:15px;background:var(--panel2);border-radius:10px;padding:8px 12px;margin-bottom:6px}
+.log em{font-style:normal;font-family:'Press Start 2P',monospace;font-size:10px;color:var(--acc)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

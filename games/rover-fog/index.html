@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rover in the Fog</title>
+<meta name="description" content="A browser game about gradient descent: feel the slope and find the lowest valley before the battery dies.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Inter:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root{--acc:#B6E35A;--acc-dark:#5D7A1C}
+.gauges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.gauge{background:var(--panel2);border-radius:12px;padding:10px 12px}
+.gauge b{display:block;font-family:'Press Start 2P',monospace;font-size:15px;margin-bottom:6px}
+.gauge span{font-size:13px;color:var(--muted)}
+.bat{display:flex;gap:3px;margin-top:4px}
+.bat i{flex:1;height:14px;border-radius:2px;background:#2A3466}
+.bat i.on{background:var(--lime)}
+.bat i.low{background:var(--orange)}
+@media (max-width:520px){.gauges{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="hud">
+  <a class="logo" href="../../#games">Rover in the Fog</a>
+  <span class="stat">LEVEL <b id="hLvl">1/4</b></span>
+  <span class="stat">SCORE <b id="hScore">0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+
+<main class="wrap">
+  <div class="field"><canvas id="cv" aria-label="The rover on a foggy hillside"></canvas></div>
+  <aside class="side" aria-live="polite">
+    <span class="tag" id="sTag">LEVEL 1 OF 4</span>
+    <h2 id="sName"></h2>
+    <p id="sStory"></p>
+    <div id="sChips" style="display:flex;flex-direction:column;gap:8px"></div>
+  </aside>
+  <section class="control">
+    <div class="gauges">
+      <div class="gauge"><b id="gSlope">0</b><span id="gSlopeTxt">slope under the wheels</span></div>
+      <div class="gauge"><b id="gAlt">0</b><span>altitude (lower is better)</span></div>
+      <div class="gauge"><b id="gBat">20</b><span>battery: moves left</span><div class="bat" id="bat"></div></div>
+    </div>
+    <div class="q">Step size: <em id="lrTxt">1.0</em></div>
+    <div class="row"><span class="hint">tiny</span><input type="range" id="lr" min="0" max="100" value="45" aria-label="Step size"><span class="hint">huge</span></div>
+    <div class="row" id="toggles"></div>
+    <div class="row"><button class="go" id="btnStep" type="button">MOVE ONCE</button><button class="go alt" id="btnAuto" type="button">MOVE ×5</button><span class="hint">Each move: the rover steps downhill, step size × slope.</span></div>
+  </section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <span class="pill">AI GAMES · No. 04</span>
+    <h1>Rover in the Fog</h1>
+    <p>Your rover is lost on Planet Murk. The fog is so thick it can only feel how steep the ground is under its wheels. Find the lowest valley before the battery runs out. This is exactly how a machine learning model learns: gradient descent.</p>
+    <div class="steps">
+      <div class="step"><span>1</span>Feel the slope</div>
+      <div class="step"><span>2</span>Pick a step size</div>
+      <div class="step"><span>3</span>Reach the lowest valley</div>
+    </div>
+    <div class="row"><button class="go" id="btnStart" type="button">PRESS START</button></div>
+    <p class="hint">4 levels. Battery left over is bonus points.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal">
+    <span class="pill" id="rPts">+100</span>
+    <h2 id="rTitle">Valley found!</h2>
+    <p id="rWhat"></p>
+    <div class="lesson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><p id="rLesson"></p></div>
+    <div class="row"><button class="go" id="btnNext" type="button">NEXT LEVEL</button><button class="go ghost" id="btnRetry" type="button">TRY AGAIN</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal">
+    <span class="pill" id="eRank">RANK</span>
+    <h1>Fog lifted</h1>
+    <p id="eScore"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="go" id="btnAgain" type="button">PLAY AGAIN</button><a class="go ghost" style="text-decoration:none" href="../../#games">MORE GAMES</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, reduce, show, hide, say, sfx, soundButton, canvas, clamp, stars} = Arcade;
+const G = (x, m, w) => Math.exp(-((x-m)*(x-m))/w);
+const SIG = z => 1/(1+Math.exp(-z));
+const LEVELS = [
+  { name:'Crater Bowl', story:'A single smooth crater. Somewhere below you is its floor. Try a few step sizes and watch what happens.',
+    f: x => .15*(x-6.5)*(x-6.5), start:1.2, bat:20, tools:[],
+    lesson:'Small steps crawl and waste battery. Huge steps overshoot and bounce from wall to wall, or fly off. A model\u2019s learning rate is this step size: the art is to pick one that is big but stable.' },
+  { name:'Twin Valleys', story:'Two valleys, and you are about to roll into the shallow one. The deep valley is further right, hidden in fog.',
+    f: x => 1.4 - .5*G(x,2.4,.4) - 1.8*G(x,7.4,1.3) + .02*(x-5)*(x-5), start:.8, bat:20, tools:['momentum'],
+    lesson:'Plain gradient descent stops in the first dip it finds: a local minimum. Momentum keeps some speed from earlier moves, so the rover can roll through a small dip and on to a deeper valley.' },
+  { name:'The Long Plateau', story:'A vast flat plateau. The ground is almost level, so the slope you feel is tiny. The valley lies beyond it.',
+    f: x => 1.6*SIG(-(x-6.6)*2.2) + .06*(x-8.6)*(x-8.6), start:.6, bat:20, tools:['momentum'],
+    lesson:'On flat ground the slope is close to zero, so each move is tiny: learning stalls. This is the vanishing-gradient problem. Bigger steps or momentum carry the rover across.' },
+  { name:'The Canyon', story:'A gentle slope leads to a steep canyon. Big steps get you there fast, but inside the canyon a big step flings you out. Tip: you can change the step size between moves.',
+    f: x => 1.5*(1 - G(x,6.2,.8)) + .015*(x-6.2)*(x-6.2), start:.5, bat:20, tools:['momentum','decay'],
+    lesson:'No single step size works everywhere. Starting big and shrinking the step as you go (a learning-rate schedule) gets you across the flat part fast and then settles you gently into a sharp minimum.' }
+];
+const TOOLS = {
+  momentum:['Momentum', 'keeps 70% of the last move\u2019s speed'],
+  decay:['Shrink steps', 'each move is 15% smaller than the one before']
+};
+const LR = v => +(0.05 * Math.pow(1.055, v)).toFixed(2); // slider 0..100 -> 0.05..10.5
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {l:0, score:0, log:[]}; loadLevel(); }
+function loadLevel(){
+  const L = LEVELS[S.l];
+  let lo = 1e9, hi = -1e9, xmin = 0;
+  for (let x = 0; x <= 10; x += .01){ const v = L.f(x); if (v < lo){ lo = v; xmin = x; } hi = Math.max(hi, v); }
+  Object.assign(S, {L, x:L.start, v:0, moves:0, bat:L.bat, path:[L.start], lo, hi, xmin, phase:'play', seen:[L.start], anim:null, k:0});
+  $('sTag').textContent = `LEVEL ${S.l+1} OF ${LEVELS.length}`;
+  $('sName').textContent = L.name; $('sStory').textContent = L.story;
+  const chips = [['Goal', 'reach the floor of the lowest valley'], ['Sensor', 'only the slope under the wheels'], ['Battery', `${L.bat} moves`]];
+  $('sChips').innerHTML = chips.map(([a,b]) => `<div class="chip"><span>${a}<small>${b}</small></span></div>`).join('');
+  $('toggles').innerHTML = L.tools.map(t => `<label class="toggle"><input type="checkbox" id="t_${t}"> ${TOOLS[t][0]} <span class="hint">${TOOLS[t][1]}</span></label>`).join('') || '<span class="hint">New tools unlock in later levels.</span>';
+  $('hLvl').textContent = `${S.l+1}/${LEVELS.length}`; $('hScore').textContent = S.score;
+  setButtons(true); gauges(); say(`Level ${S.l+1}: ${L.name}. ${L.story}`);
+}
+const slope = x => (S.L.f(x + .001) - S.L.f(x - .001)) / .002;
+function gauges(){
+  const g = slope(S.x);
+  $('gSlope').textContent = (g > 0 ? '+' : '') + g.toFixed(2);
+  $('gSlopeTxt').textContent = Math.abs(g) < .02 ? 'almost flat here' : g > 0 ? 'uphill to the right: go left' : 'downhill to the right: go right';
+  $('gAlt').textContent = (S.L.f(S.x) - S.lo).toFixed(2);
+  $('gBat').textContent = S.bat;
+  $('bat').innerHTML = Array.from({length:S.L.bat}, (_,i) => `<i class="${i < S.bat ? (S.bat <= 4 ? 'low' : 'on') : ''}"></i>`).join('');
+  $('lrTxt').textContent = LR(+$('lr').value).toFixed(2);
+}
+function setButtons(on){ $('btnStep').disabled = !on; $('btnAuto').disabled = !on; }
+const won = () => Math.abs(S.x - S.xmin) < .3 && S.L.f(S.x) - S.lo < .08;
+function move(){
+  if (S.phase !== 'play' || S.bat <= 0) return false;
+  const lr0 = LR(+$('lr').value), useM = $('t_momentum') && $('t_momentum').checked, useD = $('t_decay') && $('t_decay').checked;
+  const lr = useD ? lr0 * Math.pow(.85, S.moves) : lr0;
+  const g = slope(S.x);
+  S.v = useM ? .7*S.v - lr*g : -lr*g;
+  const from = S.x; let to = S.x + S.v, out = false;
+  if (to < 0 || to > 10){ out = true; to = clamp(to, 0, 10); S.v = 0; }
+  S.x = to; S.moves++; S.bat--; S.path.push(to); S.seen.push(to);
+  S.anim = {from, to, t0: performance.now()};
+  sfx(out ? 'bad' : 'step');
+  gauges();
+  if (out) say('Bump! The rover hit the edge of the map.');
+  if (won()){ S.phase = 'won'; setButtons(false); setTimeout(() => result(true), 700); return false; }
+  if (S.bat <= 0){ S.phase = 'lost'; setButtons(false); setTimeout(() => result(false), 700); return false; }
+  return true;
+}
+async function auto(){
+  setButtons(false);
+  for (let i = 0; i < 5; i++){ if (!move()) return; await new Promise(r => setTimeout(r, reduce ? 120 : 380)); }
+  if (S.phase === 'play') setButtons(true);
+}
+function result(ok){
+  const pts = ok ? 50 + S.bat*5 : 0;
+  S.score += pts; $('hScore').textContent = S.score;
+  $('rTitle').textContent = ok ? 'VALLEY FOUND!' : 'BATTERY DEAD'; $('rTitle').style.color = ok ? '#B6E35A' : '#FF8A3D';
+  $('rPts').textContent = `+${pts} POINTS`;
+  const stuck = !ok && Math.abs(slope(S.x)) < .05 ? ' The rover came to rest where the ground felt flat, but this was not the lowest point.' : '';
+  $('rWhat').textContent = ok ? `You reached the lowest valley in ${S.moves} moves with ${S.bat} moves of battery to spare. The fog has lifted so you can see the whole map.` : `The battery ran out ${(S.L.f(S.x) - S.lo).toFixed(2)} above the lowest point.${stuck} The fog has lifted: look at the path you took.`;
+  $('rLesson').textContent = S.L.lesson;
+  $('btnRetry').hidden = ok;
+  $('btnNext').textContent = S.l === LEVELS.length-1 ? 'SEE RESULTS' : 'NEXT LEVEL';
+  S.log[S.l] = {name:S.L.name, ok, pts, moves:S.moves};
+  sfx(ok ? 'good' : 'bad'); show('ovResult');
+  say(`${ok ? 'Valley found' : 'Battery dead'}. ${S.L.lesson}`);
+}
+function next(){ hide('ovResult'); if (S.l === LEVELS.length-1) return endGame(); S.l++; loadLevel(); }
+function retry(){ hide('ovResult'); S.score -= S.log[S.l] ? S.log[S.l].pts : 0; loadLevel(); }
+function endGame(){
+  const max = LEVELS.length*150, rank = S.score >= max*.7 ? 'CHIEF NAVIGATOR' : S.score >= max*.45 ? 'ROVER PILOT' : S.score >= max*.2 ? 'CADET' : 'LOST IN THE FOG';
+  $('eRank').textContent = 'RANK: ' + rank;
+  $('eScore').textContent = `Final score ${S.score}. Every machine learning model you use was trained by taking millions of steps like these.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span><b>${l.name}</b></span><span>${l.ok ? 'reached in ' + l.moves + ' moves' : 'not reached'} <em>+${l.pts}</em></span></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- drawing ---------- */
+const W = 800, H = 420, ctx = canvas('cv', W, H);
+const PX = x => 40 + x/10*(W-80);
+const PY = v => { const span = (S.hi - S.lo) || 1; return 360 - (v - S.lo)/span*250; };
+function terrainPath(a, b){
+  ctx.beginPath(); let first = true;
+  for (let x = a; x <= b + 1e-9; x += .02){ const X = PX(x), Y = PY(S.L.f(x)); if (first){ ctx.moveTo(X, Y); first = false; } else ctx.lineTo(X, Y); }
+}
+function frame(now){
+  const t = now/1000;
+  ctx.fillStyle = '#0B1030'; ctx.fillRect(0, 0, W, H); stars(ctx, W, H, t, 11);
+  if (S && S.L){
+    const reveal = S.phase !== 'play';
+    // ground fill (always faint so the screen is not empty), then visible terrain
+    terrainPath(0, 10); ctx.lineTo(PX(10), H); ctx.lineTo(PX(0), H); ctx.closePath(); ctx.fillStyle = '#141B3D'; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = '#B6E35A';
+    if (reveal){ terrainPath(0, 10); ctx.stroke(); }
+    else for (const s of S.seen){ terrainPath(clamp(s - .5, 0, 10), clamp(s + .5, 0, 10)); ctx.stroke(); }
+    // fog
+    if (!reveal){
+      for (let i = 0; i < 4; i++){ const y = 90 + i*70 + (reduce ? 0 : Math.sin(t*.6 + i)*8); ctx.fillStyle = 'rgba(201,205,227,.09)'; ctx.fillRect(0, y, W, 46); }
+      ctx.fillStyle = '#AEB6D9'; ctx.font = '10px "Press Start 2P", monospace'; ctx.textAlign = 'left'; ctx.fillText('FOG: VISIBILITY 1 METRE', 20, 28);
+    } else {
+      const X = PX(S.xmin), Y = PY(S.lo);
+      ctx.strokeStyle = '#FFF3D6'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X, Y-50); ctx.stroke();
+      ctx.fillStyle = '#B6E35A'; ctx.beginPath(); ctx.moveTo(X, Y-50); ctx.lineTo(X+30, Y-41); ctx.lineTo(X, Y-32); ctx.fill();
+      ctx.fillStyle = '#B6E35A'; ctx.font = '10px "Press Start 2P", monospace'; ctx.textAlign = 'center'; ctx.fillText('LOWEST POINT', X, Y-60);
+    }
+    // path dots
+    S.path.forEach((p, i) => { ctx.fillStyle = i === 0 ? '#AEB6D9' : '#FFE27A'; ctx.beginPath(); ctx.arc(PX(p), PY(S.L.f(p)) + 10, 4, 0, 7); ctx.fill(); });
+    // rover position (animated)
+    let rx = S.x;
+    if (S.anim){ const q = clamp((now - S.anim.t0)/(reduce ? 80 : 320), 0, 1); rx = S.anim.from + (S.anim.to - S.anim.from)*q; if (q >= 1) S.anim = null; }
+    const X = PX(rx), Y = PY(S.L.f(rx)), ang = Math.atan2(PY(S.L.f(rx + .05)) - PY(S.L.f(rx - .05)), PX(rx + .05) - PX(rx - .05));
+    ctx.save(); ctx.translate(X, Y); ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(255,226,122,.15)'; ctx.beginPath(); ctx.moveTo(24, -16); ctx.lineTo(120, -50); ctx.lineTo(120, 10); ctx.fill();
+    ctx.fillStyle = '#FFF3D6'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(-24, -30, 48, 20, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#3FD0C9'; ctx.beginPath(); ctx.roundRect(-12, -44, 22, 14, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2A3466'; for (const wx of [-14, 0, 14]){ ctx.beginPath(); ctx.arc(wx, -7, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.restore();
+    // slope arrow
+    if (S.phase === 'play'){
+      const g = slope(S.x), dir = g > 0 ? -1 : 1, len = clamp(Math.abs(g)*60, 8, 90);
+      ctx.strokeStyle = '#FF8A3D'; ctx.fillStyle = '#FF8A3D'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(X, Y - 62); ctx.lineTo(X + dir*len, Y - 62); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(X + dir*(len + 12), Y - 62); ctx.lineTo(X + dir*len, Y - 70); ctx.lineTo(X + dir*len, Y - 54); ctx.fill();
+      ctx.font = '600 13px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('downhill', X + dir*len/2, Y - 76);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+if (!CanvasRenderingContext2D.prototype.roundRect){ CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h){ this.rect(x, y, w, h); }; }
+
+$('lr').oninput = () => { if (S) gauges(); };
+$('btnStep').onclick = () => move();
+$('btnAuto').onclick = auto;
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); $('lr').focus(); };
+$('btnNext').onclick = next;
+$('btnRetry').onclick = retry;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+soundButton('btnSound'); newGame(); requestAnimationFrame(frame); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>

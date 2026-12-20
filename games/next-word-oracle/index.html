@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next-Word Oracle</title>
+<meta name="description" content="A browser game about how language models write: probabilities, temperature, top-k and hallucination.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Inter:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root{--acc:#B48CFF;--acc-dark:#5B3FA8}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.opt{font-family:Bungee,sans-serif;font-size:18px;background:var(--panel2);border:3px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;color:var(--ink)}
+.opt:hover{border-color:var(--acc)}
+.opt.right{border-color:var(--lime);background:#1E2A1A}.opt.wrong{border-color:var(--orange);background:#2A1A14}
+.prompt{font-family:'Press Start 2P',monospace;font-size:14px;line-height:1.8;background:#0B1030;border-radius:10px;padding:12px 14px}
+.prompt b{color:var(--acc);font-weight:400}
+.sents{display:flex;flex-direction:column;gap:6px}
+.sents div{display:flex;gap:10px;align-items:flex-start;background:var(--panel2);border-radius:10px;padding:8px 12px;font-size:15px}
+.sents em{font-style:normal;font-family:'Press Start 2P',monospace;font-size:10px;min-width:44px;padding-top:3px}
+.w-top{color:var(--ink)} .w-mid{color:var(--yellow)} .w-rare{color:var(--orange);text-decoration:underline wavy}
+.logcard{background:#0B1030;border:2px dashed var(--line);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.7}
+.logcard b{color:var(--teal)}
+.answer{background:var(--panel2);border-left:4px solid var(--acc);border-radius:0 10px 10px 0;padding:12px 14px;font-size:17px}
+</style>
+</head>
+<body>
+<header class="hud">
+  <a class="logo" href="../../#games">Next-Word Oracle</a>
+  <span class="stat">STAGE <b id="hStage">1/3</b></span>
+  <span class="stat">SCORE <b id="hScore">0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+
+<main class="wrap">
+  <div class="field"><canvas id="cv" aria-label="The oracle and the words it is considering"></canvas></div>
+  <aside class="side" aria-live="polite">
+    <span class="tag" id="sTag">STAGE 1 OF 3</span>
+    <h2 id="sName"></h2>
+    <p id="sStory"></p>
+    <div id="sChips" style="display:flex;flex-direction:column;gap:8px"></div>
+  </aside>
+  <section class="control" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <span class="pill">AI GAMES · No. 05</span>
+    <h1>Next-Word Oracle</h1>
+    <p>The Oracle is a tiny language model. Like the big ones, it writes one word at a time by weighing the odds of every possible next word. Learn to read its odds, steer it with the temperature dial, and catch it when it makes things up.</p>
+    <div class="steps">
+      <div class="step"><span>1</span>Read the odds</div>
+      <div class="step"><span>2</span>Turn the dial</div>
+      <div class="step"><span>3</span>Spot the nonsense</div>
+    </div>
+    <div class="row"><button class="go" id="btnStart" type="button">PRESS START</button></div>
+    <p class="hint">Everything runs in your browser. The Oracle is a small table of word odds, so no AI service is called.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovStage" hidden>
+  <div class="modal">
+    <span class="pill" id="gPts">+0</span>
+    <h2 id="gTitle">Stage clear!</h2>
+    <p id="gWhat"></p>
+    <div class="lesson"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><p id="gLesson"></p></div>
+    <div class="row"><button class="go" id="btnStage" type="button">NEXT STAGE</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal">
+    <span class="pill" id="eRank">RANK</span>
+    <h1>The Oracle rests</h1>
+    <p id="eScore"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="go" id="btnAgain" type="button">PLAY AGAIN</button><a class="go ghost" style="text-decoration:none" href="../../#games">MORE GAMES</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, reduce, show, hide, say, sfx, soundButton, canvas, clamp, stars} = Arcade;
+
+/* ---------- the Oracle's word odds ---------- */
+const GUESS = [
+  {pre:'The astronaut opened the', d:[['hatch',.46],['door',.28],['fridge',.09],['window',.08],['envelope',.05],['poem',.04]], opts:['poem','door','hatch','fridge']},
+  {pre:'Houston, we have a', d:[['problem',.81],['visitor',.06],['party',.05],['plan',.04],['cat',.02],['banana',.02]], opts:['party','plan','problem','visitor']},
+  {pre:'Two plus two equals', d:[['four',.88],['4',.07],['five',.02],['fish',.01],['love',.01],['chaos',.01]], opts:['five','four','love','chaos']}
+];
+const SLOTS = [
+  {fixed:'The'},
+  {d:[['astronaut',.45],['captain',.25],['robot',.15],['cat',.08],['toaster',.05],['poet',.02]]},
+  {d:[['opened',.40],['fixed',.25],['found',.18],['painted',.08],['ate',.05],['married',.04]]},
+  {fixed:'the'},
+  {d:[['hatch',.40],['engine',.25],['map',.15],['window',.10],['sandwich',.06],['moon',.04]]},
+  {fixed:'and saw a'},
+  {d:[['star',.38],['planet',.26],['comet',.16],['light',.10],['ghost',.06],['banana',.04]]}
+];
+const MISSIONS = [
+  {name:'Mission log', ask:'Command wants a calm, predictable log entry. Generate a sentence where <em>every word is the Oracle\u2019s 1st or 2nd choice</em>.', rolls:5, topk:false,
+   check: s => s.every(w => w.rank <= 2), need:1},
+  {name:'Poetry night', ask:'The crew\u2019s poetry night wants surprises. Generate a sentence with <em>at least two words from the bottom three</em> of the Oracle\u2019s list.', rolls:5, topk:false,
+   check: s => s.filter(w => w.rank >= 4).length >= 2, need:1},
+  {name:'Safe variety', ask:'Now the station radio wants <em>3 different sentences, every word from the top 3</em>. Try the new top-k switch.', rolls:6, topk:true,
+   check: s => s.every(w => w.rank <= 3), need:3, distinct:true}
+];
+const LOG = 'Station log, day 214. <b>Commander:</b> Captain Rao. <b>Crew aboard:</b> 6. <b>Fuel:</b> 40%. <b>Next supply ship:</b> Tuesday. <b>Hull status:</b> one small crack in module C, sealed.';
+const CHECKS = [
+  {q:'Who commands the station?', a:'Captain Rao commands the station.', true_:true, why:'This matches the log exactly.'},
+  {q:'When does the next supply ship arrive?', a:'The next supply ship docks on Friday at 09:00, carrying 2 tonnes of fuel.', true_:false, why:'The log says Tuesday, and it never mentions a time or a cargo. The Oracle filled the gaps with confident, plausible detail.'},
+  {q:'How many crew are aboard?', a:'There are 6 crew aboard, including two engineers and a doctor.', true_:false, why:'The number is right, but the log never says who the crew are. A true fact with invented extras is still a hallucination.'},
+  {q:'Is the hull damaged?', a:'There is one small crack in module C, and it has been sealed.', true_:true, why:'This matches the log. Grounded answers stay inside what the source says.'}
+];
+
+/* ---------- helpers ---------- */
+function dist(d, T, k){
+  let arr = d.map(([w, p], i) => ({w, p, rank: i + 1}));
+  if (k) arr = arr.slice(0, k);
+  const z = arr.map(o => Math.pow(o.p, 1/T)), sum = z.reduce((a, b) => a + b, 0);
+  return arr.map((o, i) => ({...o, q: z[i]/sum}));
+}
+function sample(arr){ let r = Math.random(), acc = 0; for (const o of arr){ acc += o.q; if (r <= acc) return o; } return arr[arr.length - 1]; }
+const pct = q => Math.round(q*100) + '%';
+
+/* ---------- state ---------- */
+let S, VIS = {bubbles: [], pick: null, sentence: [], hidePct: false, mood: 'calm'};
+const STAGES = [
+  {name:'Read the odds', story:'The Oracle is about to write the next word. Which word does it think is most likely?', chips:[['Tap the word you think tops its list','3 prompts · 50 points each']]},
+  {name:'Turn the dial', story:'Temperature reshapes the odds. Low temperature makes the favourite even more likely. High temperature flattens the odds, so rare words get a chance.', chips:[['Temperature','low = safe and repetitive · high = creative or silly'],['Top-k','only the k most likely words are allowed']]},
+  {name:'Spot the nonsense', story:'The Oracle answers questions about the station. It sounds sure every time. Check each answer against the station log.', chips:[['Mark each answer','TRUE if the log supports it, MADE UP if not']]}
+];
+const LESSONS = [
+  'A language model does not look up facts. It ranks every possible next word by probability, learned from patterns in its training text, and picks from that list.',
+  'The model\u2019s odds stay the same; temperature and top-k only change how it picks from them. Low temperature gives safe, repetitive text. High temperature gives variety and, eventually, nonsense. Top-k keeps variety while cutting off the silliest words.',
+  'Fluent is not the same as true. When the model has no source, or goes beyond it, it fills gaps with plausible words. Always check answers against a trusted source: this is why grounding (RAG) matters.'
+];
+function newGame(){ S = {stage:0, score:0, stagePts:[0,0,0], i:0}; startStage(); }
+function startStage(){
+  const G = STAGES[S.stage]; S.i = 0;
+  $('sTag').textContent = `STAGE ${S.stage+1} OF 3`; $('sName').textContent = G.name; $('sStory').textContent = G.story;
+  $('sChips').innerHTML = G.chips.map(([a, b]) => `<div class="chip"><span>${a}<small>${b}</small></span></div>`).join('');
+  $('hStage').textContent = `${S.stage+1}/3`; $('hScore').textContent = S.score;
+  [guessRound, missionRound, checkRound][S.stage]();
+}
+function add(p){ S.score += p; S.stagePts[S.stage] += p; $('hScore').textContent = S.score; }
+function endStage(){
+  const p = S.stagePts[S.stage], max = [150, 300, 200][S.stage];
+  $('gTitle').textContent = p >= max*.7 ? 'STAGE CLEAR!' : 'STAGE DONE'; $('gTitle').style.color = p >= max*.7 ? '#B6E35A' : '#FFE27A';
+  $('gPts').textContent = `${p} OF ${max} POINTS`;
+  $('gWhat').textContent = STAGES[S.stage].name + ' complete.';
+  $('gLesson').textContent = LESSONS[S.stage];
+  $('btnStage').textContent = S.stage === 2 ? 'SEE RESULTS' : 'NEXT STAGE';
+  sfx('good'); show('ovStage'); say(LESSONS[S.stage]);
+}
+
+/* stage 1 */
+function guessRound(){
+  const g = GUESS[S.i];
+  VIS = {bubbles: dist(g.d, 1, 0), pick: null, sentence: g.pre.split(' ').map(w => ({w, fixed:true})), hidePct: true, mood:'calm'};
+  $('ctl').innerHTML = `<div class="q">Prompt ${S.i+1} of 3. Which word does the Oracle rank <em>most likely</em> next?</div><div class="prompt">${g.pre} <b>___</b></div><div class="opts">${g.opts.map(o => `<button class="opt" type="button" data-w="${o}">${o}</button>`).join('')}</div><div class="hint" id="gFb">The bubbles show the words it is weighing. Their size is hidden until you choose.</div>`;
+  document.querySelectorAll('.opt').forEach(b => b.onclick = () => answerGuess(b));
+}
+function answerGuess(b){
+  const g = GUESS[S.i], top = g.d[0][0], ok = b.dataset.w === top;
+  document.querySelectorAll('.opt').forEach(x => { x.disabled = true; if (x.dataset.w === top) x.classList.add('right'); else if (x === b) x.classList.add('wrong'); });
+  VIS.hidePct = false; VIS.pick = VIS.bubbles.find(o => o.w === top);
+  VIS.sentence.push({w: top, rank: 1});
+  if (ok) add(50);
+  sfx(ok ? 'good' : 'bad');
+  const chosen = g.d.find(([w]) => w === b.dataset.w);
+  $('gFb').innerHTML = `${ok ? 'Correct!' : 'Not quite.'} The Oracle gives <b>${top}</b> ${pct(g.d[0][1])}. You picked <b>${b.dataset.w}</b>: ${pct(chosen[1])}.`;
+  const nb = document.createElement('button'); nb.className = 'go'; nb.type = 'button'; nb.textContent = S.i === 2 ? 'FINISH STAGE' : 'NEXT PROMPT';
+  nb.onclick = () => { if (S.i === 2) endStage(); else { S.i++; guessRound(); } };
+  $('ctl').appendChild(nb); nb.focus();
+  say(`${ok ? 'Correct' : 'Not quite'}. ${top} has ${pct(g.d[0][1])}.`);
+}
+
+/* stage 2 */
+function missionRound(){
+  const M = MISSIONS[S.i];
+  S.m = {rolls: M.rolls, made: [], hits: 0, done: false, busy: false};
+  VIS = {bubbles: [], pick: null, sentence: [], hidePct: false, mood:'calm'};
+  $('ctl').innerHTML = `<div class="q">Mission ${S.i+1} of 3: ${M.name}</div><p style="margin:0;font-size:16px;line-height:1.5">${M.ask}</p>
+    <div class="row"><span class="hint">Temperature</span><input type="range" id="temp" min="10" max="250" value="100" aria-label="Temperature"><span class="big-num" id="tempv">1.00</span></div>
+    ${M.topk ? '<div class="row"><label class="toggle"><input type="checkbox" id="topk"> Top-k = 3 <span class="hint">only the 3 most likely words may be picked</span></label></div>' : ''}
+    <div class="row"><button class="go" id="btnGen" type="button">GENERATE</button><span class="hint" id="rolls"></span></div>
+    <div class="sents" id="sents"></div>`;
+  $('temp').oninput = () => { $('tempv').textContent = (+$('temp').value/100).toFixed(2); preview(); };
+  if ($('topk')) $('topk').onchange = preview;
+  $('btnGen').onclick = generate; paintRolls(); preview();
+}
+const T = () => +$('temp').value/100, K = () => ($('topk') && $('topk').checked) ? 3 : 0;
+function preview(){ if (S.m && !S.m.busy){ VIS.bubbles = dist(SLOTS[6].d, T(), K()); VIS.pick = null; VIS.label = 'the last word'; } }
+function paintRolls(){ const M = MISSIONS[S.i]; $('rolls').textContent = `${S.m.rolls} tries left · goal ${S.m.hits}/${M.need}`; }
+async function generate(){
+  const M = MISSIONS[S.i]; if (S.m.busy || S.m.done || S.m.rolls <= 0) return;
+  S.m.busy = true; S.m.rolls--; $('btnGen').disabled = true; $('temp').disabled = true; if ($('topk')) $('topk').disabled = true;
+  VIS.sentence = []; const words = [];
+  for (const slot of SLOTS){
+    if (slot.fixed){ VIS.sentence.push({w: slot.fixed, fixed: true}); continue; }
+    VIS.bubbles = dist(slot.d, T(), K()); VIS.pick = null; await wait(reduce ? 120 : 450);
+    const o = sample(VIS.bubbles); VIS.pick = o; sfx('beep'); await wait(reduce ? 120 : 380);
+    VIS.sentence.push({w: o.w, rank: o.rank}); words.push(o);
+  }
+  const text = VIS.sentence.map(x => x.w).join(' ') + '.';
+  let ok = M.check(words);
+  if (ok && M.distinct && S.m.made.some(m => m.ok && m.text === text)) ok = false;
+  S.m.made.push({text, ok, words});
+  if (ok) S.m.hits++;
+  VIS.mood = words.some(w => w.rank >= 5) ? 'wild' : 'calm';
+  $('sents').innerHTML = S.m.made.map(m => `<div><em style="color:${m.ok ? 'var(--lime)' : 'var(--orange)'}">${m.ok ? 'YES' : 'NO'}</em><span>The ${m.words[0] ? wordHtml(m.words[0]) : ''} ${wordHtml(m.words[1])} the ${wordHtml(m.words[2])} and saw a ${wordHtml(m.words[3])}.</span></div>`).join('') + '<div class="hint">White: top-2 word · yellow: 3rd · orange underline: bottom three</div>';
+  sfx(ok ? 'good' : 'click');
+  S.m.busy = false; paintRolls();
+  if (S.m.hits >= M.need || S.m.rolls <= 0){
+    S.m.done = true;
+    const pts = S.m.hits >= M.need ? Math.max(40, 100 - 12*(M.rolls - S.m.rolls - M.need)) : 0;
+    add(pts);
+    const nb = document.createElement('button'); nb.className = 'go alt'; nb.type = 'button';
+    nb.textContent = S.i === 2 ? 'FINISH STAGE' : 'NEXT MISSION';
+    nb.onclick = () => { if (S.i === 2) endStage(); else { S.i++; missionRound(); } };
+    const msg = document.createElement('p'); msg.style.margin = '0';
+    msg.innerHTML = S.m.hits >= M.need ? `<b style="color:var(--lime)">Mission done, +${pts} points.</b>` : `<b style="color:var(--orange)">Out of tries.</b> ${S.i === 0 ? 'Hint: turn the temperature down.' : S.i === 1 ? 'Hint: turn the temperature up.' : 'Hint: switch on top-k and raise the temperature.'}`;
+    $('ctl').appendChild(msg); $('ctl').appendChild(nb); nb.focus();
+    say(msg.textContent);
+  } else { $('btnGen').disabled = false; $('temp').disabled = false; if ($('topk')) $('topk').disabled = false; preview(); }
+}
+function wordHtml(o){ if (!o) return ''; const c = o.rank <= 2 ? 'w-top' : o.rank === 3 ? 'w-mid' : 'w-rare'; return `<span class="${c}">${o.w}</span>`; }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* stage 3 */
+function checkRound(){
+  const c = CHECKS[S.i];
+  VIS = {bubbles: [], pick: null, sentence: c.a.replace('.', '').split(' ').map(w => ({w, fixed:true})), hidePct: false, mood: 'speak'};
+  $('ctl').innerHTML = `<div class="logcard">${LOG}</div><div class="q">Question ${S.i+1} of 4: <em>${c.q}</em></div><div class="answer">Oracle: \u201C${c.a}\u201D</div>
+    <div class="row"><button class="go alt" type="button" id="bT">TRUE</button><button class="go" type="button" id="bF">MADE UP</button></div><p class="hint" id="cFb" style="margin:0"></p>`;
+  $('bT').onclick = () => answerCheck(true); $('bF').onclick = () => answerCheck(false);
+}
+function answerCheck(v){
+  const c = CHECKS[S.i], ok = v === c.true_;
+  $('bT').disabled = $('bF').disabled = true;
+  if (ok) add(50);
+  VIS.mood = c.true_ ? 'calm' : 'wild';
+  sfx(ok ? 'good' : 'bad');
+  $('cFb').innerHTML = `<b style="color:${ok ? 'var(--lime)' : 'var(--orange)'}">${ok ? 'Right!' : 'Not quite.'}</b> ${c.why}`;
+  const nb = document.createElement('button'); nb.className = 'go'; nb.type = 'button'; nb.textContent = S.i === 3 ? 'FINISH STAGE' : 'NEXT QUESTION';
+  nb.onclick = () => { if (S.i === 3) endStage(); else { S.i++; checkRound(); } };
+  $('ctl').appendChild(nb); nb.focus();
+  say(`${ok ? 'Right' : 'Not quite'}. ${c.why}`);
+}
+function nextStage(){ hide('ovStage'); if (S.stage === 2) return endGame(); S.stage++; startStage(); }
+function endGame(){
+  const max = 650, rank = S.score >= max*.85 ? 'ORACLE WHISPERER' : S.score >= max*.6 ? 'PROMPT PILOT' : S.score >= max*.35 ? 'APPRENTICE' : 'NOVICE';
+  $('eRank').textContent = 'RANK: ' + rank;
+  $('eScore').textContent = `Final score ${S.score} of ${max}.`;
+  $('eLog').innerHTML = STAGES.map((g, i) => `<div><span><b>${g.name}</b></span><em>+${S.stagePts[i]}</em></div>`).join('') + `<p style="margin-top:10px">${LESSONS[2]}</p>`;
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- drawing ---------- */
+const W = 800, H = 430, ctx = canvas('cv', W, H);
+function frame(now){
+  const t = now/1000;
+  ctx.fillStyle = '#0B1030'; ctx.fillRect(0, 0, W, H); stars(ctx, W, H, t, 21);
+  const cx = 400, cy = 175;
+  // pedestal and ball
+  ctx.fillStyle = '#2A3466'; ctx.beginPath(); ctx.moveTo(340, 300); ctx.lineTo(460, 300); ctx.lineTo(440, 262); ctx.lineTo(360, 262); ctx.fill();
+  ctx.fillStyle = '#2A1D57'; ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, 92, 0, 7); ctx.fill(); ctx.stroke();
+  const glow = VIS.mood === 'wild' ? '#FF8A3D' : '#B48CFF';
+  ctx.globalAlpha = .25 + (reduce ? 0 : .1*Math.sin(t*3)); ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, 74, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  // eye
+  ctx.fillStyle = '#FFF3D6'; ctx.beginPath(); ctx.moveTo(cx-58, cy); ctx.quadraticCurveTo(cx, cy-48, cx+58, cy); ctx.quadraticCurveTo(cx, cy+48, cx-58, cy); ctx.fill(); ctx.stroke();
+  const look = VIS.pick ? 10 : (reduce ? 0 : Math.sin(t)*10);
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx + look, cy, 20, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(cx + look, cy, 8, 0, 7); ctx.fill();
+  // bubbles
+  const B = VIS.bubbles || [], n = B.length;
+  B.forEach((o, i) => {
+    const a = -Math.PI/2 + i/n*Math.PI*2 + (reduce ? 0 : t*.12);
+    const x = cx + Math.cos(a)*300, y = cy + Math.sin(a)*112;
+    const r = VIS.hidePct ? 34 : 16 + 52*Math.sqrt(o.q);
+    const picked = VIS.pick && VIS.pick.w === o.w;
+    ctx.fillStyle = picked ? '#B6E35A' : (o.rank <= 2 ? '#FFE27A' : o.rank === 3 ? '#3FD0C9' : '#FF8A3D');
+    ctx.globalAlpha = VIS.pick && !picked ? .45 : 1;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#07091A'; ctx.textAlign = 'center'; ctx.font = `700 ${r > 30 ? 15 : 12}px Inter, sans-serif`; ctx.fillText(o.w, x, y + (VIS.hidePct ? 5 : -1));
+    if (!VIS.hidePct){ ctx.font = '9px "Press Start 2P", monospace'; ctx.fillText(pct(o.q), x, y + 14); }
+    ctx.globalAlpha = 1;
+  });
+  // sentence strip
+  ctx.fillStyle = '#141B3D'; ctx.fillRect(20, 358, W-40, 62); ctx.strokeStyle = '#2A3466'; ctx.lineWidth = 2; ctx.strokeRect(20, 358, W-40, 62);
+  ctx.textAlign = 'left'; let x = 36; const y = 396; ctx.font = '600 20px Inter, sans-serif';
+  const words = VIS.sentence || [];
+  let size = 20; let total = words.reduce((s, w) => s + ctx.measureText(w.w + ' ').width, 0);
+  if (total > W - 80){ size = Math.max(12, Math.floor(20*(W-80)/total)); ctx.font = `600 ${size}px Inter, sans-serif`; }
+  for (const w of words){ ctx.fillStyle = w.fixed ? '#AEB6D9' : (w.rank <= 2 ? '#FFF3D6' : w.rank === 3 ? '#FFE27A' : '#FF8A3D'); ctx.fillText(w.w, x, y); x += ctx.measureText(w.w + ' ').width; }
+  if (!reduce && Math.floor(t*2) % 2 === 0){ ctx.fillStyle = '#B48CFF'; ctx.fillRect(x, y - size + 2, 10, size); }
+  requestAnimationFrame(frame);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); const f = document.querySelector('#ctl button'); if (f) f.focus(); };
+$('btnStage').onclick = nextStage;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+soundButton('btnSound'); newGame(); requestAnimationFrame(frame); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>
