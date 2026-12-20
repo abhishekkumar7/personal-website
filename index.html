@@ -7,7 +7,7 @@
 <meta name="description" content="Prof. Abhishek Kumar Jha, SPJIMR: GenAI and agentic AI for managers, applied ML and predictive analytics, AI research methods.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400;1,7..72,500&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Press+Start+2P&family=Rozha+One&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Literata:ital,opsz,wght@0,7..72,400;1,7..72,400;1,7..72,500&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@600;700&display=swap">
 <style>
 /* Layout: a speaker-and-author site. Solid navy bar, full-bleed light hero with the portrait as background,
    then the HyperFrames expertise reel and alternating white and tinted bands. Titles of works are set in italic serif. */
@@ -321,6 +321,24 @@ a.arc-poster:hover img{transform:scale(1.03)}
 .arc-note{margin:clamp(30px,4vw,44px) 0 0;color:var(--sp-muted);font-size:1rem}
 .arc-note a{color:var(--sp-teal)}
 @media (prefers-reduced-motion:reduce){.arc-poster img{transition:none}}
+/* AI Yatra band on the Games page */
+.yatra-band{background:#FFF6E5;color:#2B1B12;padding-block:clamp(40px,6vw,70px);border-top:6px dashed #8C1C13}
+.ya-kick{margin:0;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;color:#8C1C13}
+.yatra-band h2{margin:8px 0 0;font-family:"Rozha One",serif;font-weight:400;font-size:clamp(2rem,4.5vw,3.2rem);line-height:1.05;color:#8C1C13}
+.ya-lead{max-width:760px;font-size:1.06rem;line-height:1.6;color:#5A4334;margin:14px 0 0}
+.ya-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:28px}
+@media (max-width:900px){.ya-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.ya-grid{grid-template-columns:minmax(0,1fr)}}
+.ya-card{background:#fff;border:2px solid #E3C99B;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 6px 0 #E3C99B}
+.ya-photo{position:relative;aspect-ratio:16/10;background:#3a2a20;overflow:hidden}
+.ya-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.ya-credit{position:absolute;right:6px;bottom:6px;font-size:10px;color:#fff;background:rgba(0,0,0,.5);padding:1px 6px;border-radius:4px;text-decoration:none}
+.ya-soon{position:absolute;left:12px;top:12px;transform:rotate(-6deg);background:#FFE27A;color:#2B1B12;border:3px solid #2B1B12;font-weight:800;padding:4px 10px;border-radius:6px;font-size:.85rem}
+.ya-body{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px;flex:1}
+.ya-tag{font-weight:800;font-size:.74rem;letter-spacing:.12em;text-transform:uppercase;color:#127C7C}
+.ya-body h3{margin:0;font-family:"Rozha One",serif;font-weight:400;font-size:1.4rem;line-height:1.1;color:#2B1B12}
+.ya-body p{margin:0;color:#5A4334;font-size:.97rem;line-height:1.55}
+.ya-play{margin-top:auto;align-self:flex-start;background:#F28C28;color:#2B1B12;font-weight:800;text-decoration:none;padding:10px 20px;border-radius:12px;box-shadow:0 4px 0 #B35E0F}
+.ya-play:hover{background:#FFA64D}.ya-play:focus-visible{outline:3px solid #127C7C;outline-offset:3px}
 </style>
 <link rel="stylesheet" href="walker.css?v=mk4">
 <link rel="stylesheet" href="resources.css?v=sy3">
@@ -1441,6 +1459,21 @@ Start by asking: &quot;What task would you like help with?&quot;
         </article>
       </div>
       <p class="arc-note">Using these in class? They work on laptops and phones, and each takes one sitting. <a href="#contact">Tell me how it went.</a></p>
+    </div>
+  </section>
+  <section class="yatra-band" aria-labelledby="ya-h">
+    <div class="wrap">
+      <p class="ya-kick">New series · AI Yatra</p>
+      <h2 id="ya-h">An AI journey across India</h2>
+      <p class="ya-lead">Six cities, six families of machine learning. Each game is a playful trip through one city, with its brokers, aunties, traffic and biryani, and it teaches one kind of algorithm along the way.</p>
+      <div class="ya-grid">
+        <article class="ya-card"><div class="ya-photo"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Mumbai%20Suburban%20Railway%20passengers%20hanging%20off%20doors%20Mumbai%20India%2017Aug2006.jpg?width=640" alt="Mumbai" loading="lazy" width="640" height="400"><a class="ya-credit" href="https://commons.wikimedia.org/wiki/File:Mumbai%20Suburban%20Railway%20passengers%20hanging%20off%20doors%20Mumbai%20India%2017Aug2006.jpg" target="_blank" rel="noopener">Photo: Everhard van Eimeren, CC BY-SA 4.0</a></div><div class="ya-body"><span class="ya-tag">Stop 1 of 6 · Regression</span><h3>Mumbai: 1BHK Hunt</h3><p>Predict flat rents from Virar to Colaba before Broker Bhau fleeces you: straight lines, more clues and overfitting.</p><a class="ya-play" href="games/mumbai-1bhk/">Play now</a></div></article>
+        <article class="ya-card"><div class="ya-photo"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/India%20Gate%2C%20New%20Delhi.jpg?width=640" alt="Delhi" loading="lazy" width="640" height="400"><a class="ya-credit" href="https://commons.wikimedia.org/wiki/File:India%20Gate%2C%20New%20Delhi.jpg" target="_blank" rel="noopener">Photo: Yann, CC BY-SA 3.0</a></div><div class="ya-body"><span class="ya-tag">Stop 2 of 6 · Classification</span><h3>Delhi: Shaadi Gatecrash Guard</h3><p>Spot gatecrashers at a huge Delhi wedding without insulting a single relative: boundaries, decision trees and the aunty panel.</p><a class="ya-play" href="games/delhi-shaadi/">Play now</a></div></article>
+        <article class="ya-card"><div class="ya-photo"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/TRAFFIC%20VIEW%20IN%20BANGALORE.jpg?width=640" alt="Bengaluru" loading="lazy" width="640" height="400"><a class="ya-credit" href="https://commons.wikimedia.org/wiki/File:TRAFFIC%20VIEW%20IN%20BANGALORE.jpg" target="_blank" rel="noopener">Photo: Divya Chinnasamy, CC0</a><span class="ya-soon">Coming soon</span></div><div class="ya-body"><span class="ya-tag">Stop 3 of 6 · Clustering</span><h3>Bengaluru: Beat Silk Board</h3><p>Place shuttle stops so nobody spends two hours in traffic: k-means, choosing k, and DBSCAN.</p></div></article>
+        <article class="ya-card"><div class="ya-photo"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Iconic%20Charminar%20in%20Hyderabad%2C%20India.jpg?width=640" alt="Hyderabad" loading="lazy" width="640" height="400"><a class="ya-credit" href="https://commons.wikimedia.org/wiki/File:Iconic%20Charminar%20in%20Hyderabad%2C%20India.jpg" target="_blank" rel="noopener">Photo: Ravi Dwivedi, CC BY-SA 4.0</a><span class="ya-soon">Coming soon</span></div><div class="ya-body"><span class="ya-tag">Stop 4 of 6 · Nearest neighbours</span><h3>Hyderabad: Biryani Matchmaker</h3><p>Recommend the right biryani to every customer: k-NN, distances and "people who liked this also liked".</p></div></article>
+        <article class="ya-card"><div class="ya-photo"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Empty%20shikara%20on%20Dal%20Lake%2C%20Srinagar%2C%20India%202013-08-23%20%28flickr%209967093983%29.jpg?width=640" alt="Srinagar" loading="lazy" width="640" height="400"><a class="ya-credit" href="https://commons.wikimedia.org/wiki/File:Empty%20shikara%20on%20Dal%20Lake%2C%20Srinagar%2C%20India%202013-08-23%20%28flickr%209967093983%29.jpg" target="_blank" rel="noopener">Photo: Fulvio Spada, CC BY-SA 2.0</a><span class="ya-soon">Coming soon</span></div><div class="ya-body"><span class="ya-tag">Stop 5 of 6 · Forecasting</span><h3>Srinagar: Houseboat Season</h3><p>Run a houseboat on Dal Lake and forecast the tourists: trend, seasonality and why last year is not this year.</p></div></article>
+        <article class="ya-card"><div class="ya-photo"><img src="https://commons.wikimedia.org/wiki/Special:FilePath/Assam%20tea%20garden%20view.jpeg?width=640" alt="Guwahati" loading="lazy" width="640" height="400"><a class="ya-credit" href="https://commons.wikimedia.org/wiki/File:Assam%20tea%20garden%20view.jpeg" target="_blank" rel="noopener">Photo: Diganta Talukdar, CC BY-SA 4.0</a><span class="ya-soon">Coming soon</span></div><div class="ya-body"><span class="ya-tag">Stop 6 of 6 · Anomaly detection</span><h3>Guwahati: The Tea Taster</h3><p>Spot the bad batches in an Assam tea garden before they ship: z-scores, isolation forests and imbalanced data.</p></div></article>
+      </div>
     </div>
   </section>
 </div>

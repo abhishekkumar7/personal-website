@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1BHK Hunt · AI Yatra: Mumbai</title>
+<meta name="description" content="AI Yatra, Mumbai: learn regression by guessing flat rents from Virar to Bandra before the broker fleeces you.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/yatra.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../../#games">AI Yatra · Mumbai</a>
+  <span class="stat">Round <b id="hRound">1/3</b></span>
+  <span class="stat">Wallet <b id="hWallet">₹0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+<div class="hero"><img id="heroImg" alt=""><div class="credit" id="heroCredit"></div><div class="cap"><div class="kick" id="heroKick">Round 1 · Linear regression</div><h1 id="heroTitle">Andheri, first flat</h1></div></div>
+
+<main class="wrap">
+  <section class="board" aria-label="Chart"><svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Rent chart"></svg></section>
+  <aside class="side">
+    <div class="ticket"><div class="tag" id="tTag">Mission</div><h3 id="tTitle"></h3><p id="tText" style="margin:0"></p></div>
+    <div class="phone" aria-label="Phone messages"><div class="ph-top"><span>9:41</span><span>Jio-ish 4G</span></div><div id="msgs"></div></div>
+  </aside>
+  <section class="panel" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <div class="photo"><img id="startImg" alt="A plate of vada pav"><span class="credit" id="startCredit"></span></div>
+    <span class="hint" style="font-weight:800;letter-spacing:.12em">AI YATRA · STOP 1 OF 6</span>
+    <h1>1BHK Hunt</h1>
+    <p>You have just landed in Mumbai with two bags and a job offer. Every broker says his flat is "ekdum spacious". Your job: learn to predict the real rent from the data, so nobody fleeces you. That is regression.</p>
+    <div class="steps"><div class="step"><span>1</span>Fit a straight line</div><div class="step"><span>2</span>Add more clues</div><div class="step"><span>3</span>Don't overfit</div></div>
+    <div class="row"><button class="btn" id="btnStart" type="button">Chalo, start!</button></div>
+    <p class="hint">All flats, brokers and rents in this game are made up. Photos: Wikimedia Commons, credited on each image.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal">
+    <span class="stamp" id="rStamp">PASSED</span>
+    <h2 id="rTitle"></h2>
+    <div class="meter" id="rMeter"></div>
+    <div class="lesson"><b>What you just learned: </b><span id="rLesson"></span></div>
+    <div class="row"><button class="btn" id="btnNext" type="button">Next round</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal">
+    <div class="photo"><img id="endImg" alt="Marine Drive at dusk"><span class="credit" id="endCredit"></span></div>
+    <span class="stamp">MUMBAI ✓</span>
+    <h1 id="eTitle">Flat found!</h1>
+    <p id="eText"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="btn" id="btnAgain" type="button">Play again</button><a class="btn ghost" style="text-decoration:none" href="../../#games">Back to the games</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, show, hide, say, sfx, soundButton, rng, gauss, clamp} = Arcade;
+const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const K = v => INR(v*1000);
+const PH = {
+  train:{file:'Mumbai Suburban Railway passengers hanging off doors Mumbai India 17Aug2006.jpg', by:'Everhard van Eimeren', lic:'CC BY-SA 4.0', alt:'A crowded Mumbai local train with passengers at the doors'},
+  towers:{file:'Sunrise reflection on high-rise residential towers in Borivali East, Mumbai.png', by:'Rashmikant Purohit', lic:'CC BY-SA 4.0', alt:'High-rise residential towers in Borivali East at sunrise'},
+  marine:{file:'Mumbai 03-2016 46 evening at Marine Drive.jpg', by:'A.Savin', lic:'FAL', alt:'Evening at Marine Drive, Mumbai'},
+  vada:{file:'Crunchy Crispy Vada pav.jpg', by:'Sharvarism', lic:'CC BY-SA 4.0', alt:'A plate of vada pav'}
+};
+const src = p => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(p.file) + '?width=1280';
+const credit = p => `Photo: ${p.by}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}" target="_blank" rel="noopener">${p.lic}</a>, Wikimedia Commons`;
+function photo(imgId, creditId, p){ const i = $(imgId); i.src = src(p); i.alt = p.alt; $(creditId).innerHTML = credit(p); }
+
+/* ---------- maths ---------- */
+function solve(A, b){ // Gaussian elimination with partial pivoting
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++){
+    let p = c; for (let r = c+1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    const d = M[c][c] || 1e-12;
+    for (let r = 0; r < n; r++){ if (r === c) continue; const f = M[r][c]/d; for (let k = c; k <= n; k++) M[r][k] -= f*M[c][k]; }
+  }
+  return M.map((r, i) => r[n]/(r[i] || 1e-12));
+}
+function ols(X, y, ridge){ // X: rows of features (intercept added here)
+  const Z = X.map(r => [1, ...r]), p = Z[0].length;
+  const A = Array.from({length:p}, (_, i) => Array.from({length:p}, (_, j) => Z.reduce((s, r) => s + r[i]*r[j], 0) + (i === j && i > 0 ? (ridge || 0) : 0)));
+  const b = Array.from({length:p}, (_, i) => Z.reduce((s, r, k) => s + r[i]*y[k], 0));
+  const w = solve(A, b);
+  return {w, pred: r => [1, ...r].reduce((s, v, i) => s + v*w[i], 0)};
+}
+const rmse = (pred, y) => Math.sqrt(pred.reduce((s, p, i) => s + (p - y[i])**2, 0)/y.length);
+function rsq(pred, y){ const m = y.reduce((a, b) => a + b, 0)/y.length, ss = y.reduce((s, v) => s + (v - m)**2, 0); return 1 - pred.reduce((s, p, i) => s + (p - y[i])**2, 0)/ss; }
+
+/* ---------- data ---------- */
+const SUBURBS = [['Virar', 7], ['Borivali', 13], ['Andheri', 20], ['Bandra', 34], ['Colaba', 40]];
+function flat(r, sub, opt){
+  const [name, base] = sub, area = Math.round((opt && opt.area) || (260 + r()*560)), walk = Math.round((opt && opt.walk) || (2 + r()*22));
+  const sea = opt && 'sea' in opt ? opt.sea : (base >= 20 && r() < .22);
+  const rent = base + .042*area - .38*walk + (sea ? 9 : 0) + gauss(r)*((opt && opt.noise) || 2.2);
+  return {sub:name, base, area, walk, sea, rent: Math.max(5, rent)};
+}
+
+/* ---------- state ---------- */
+let S;
+const ROUNDS = ['r1', 'r2', 'r3'];
+function newGame(){ S = {round:0, wallet:0, log:[]}; startRound(); }
+function money(d){ S.wallet += d; $('hWallet').textContent = INR(S.wallet); }
+function phone(list){ $('msgs').innerHTML = list.map(([who, t, me]) => `<div class="msg${me ? ' me' : ''}"><b>${who}</b>${t}</div>`).join(''); }
+function startRound(){ $('hRound').textContent = `${S.round+1}/3`; ({r1, r2, r3})[ROUNDS[S.round]](); }
+function finishRound(title, pass, meter, lesson, pts, extraMoney){
+  money(pts*100 + (extraMoney || 0));
+  $('rTitle').textContent = title; $('rStamp').textContent = pass ? 'PASSED' : 'TRY HARDER'; $('rStamp').style.color = $('rStamp').style.borderColor = pass ? 'var(--green)' : 'var(--red)';
+  $('rMeter').innerHTML = meter.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('') + `<div><b>+${pts}</b><span>points (₹${pts*100} saved in rent)</span></div>`;
+  $('rLesson').textContent = lesson;
+  $('btnNext').textContent = S.round === 2 ? 'See your flat' : 'Next round';
+  S.log.push({t: ['Straight line', 'More clues', 'Overfitting'][S.round], pts});
+  sfx(pass ? 'good' : 'bad'); show('ovResult'); say(title + '. ' + lesson);
+}
+function next(){ hide('ovResult'); if (S.round === 2) return endGame(); S.round++; startRound(); }
+function endGame(){
+  const tot = S.log.reduce((s, l) => s + l.pts, 0);
+  const rank = tot >= 250 ? 'Sea-facing in Bandra' : tot >= 180 ? 'Settled in Andheri' : tot >= 110 ? 'Virar Fast survivor' : 'Still on a cousin\u2019s sofa';
+  $('eTitle').textContent = rank + '!';
+  $('eText').textContent = `You scored ${tot} of 300 and saved ${INR(S.wallet)} in rent. Regression is just this: learn how a number (rent) moves with its clues (size, distance, view), then use it to spot a bad deal.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span>${l.t}</span><b>+${l.pts}</b></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- chart helpers ---------- */
+const CW = 720, CH = 420, L = 70, R = 700, T = 20, B = 360;
+function axes(xl, yl, xmin, xmax, ymin, ymax, xfmt, yfmt){
+  const X = v => L + (v - xmin)/(xmax - xmin)*(R - L), Y = v => B - (v - ymin)/(ymax - ymin)*(B - T);
+  let g = `<rect x="0" y="0" width="${CW}" height="${CH}" fill="#fff"/>`;
+  for (let i = 0; i <= 5; i++){ const v = ymin + i*(ymax - ymin)/5; g += `<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#F1E4CC"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="#6B5444">${yfmt(v)}</text>`; }
+  for (let i = 0; i <= 5; i++){ const v = xmin + i*(xmax - xmin)/5; g += `<text x="${X(v)}" y="${B+20}" text-anchor="middle" font-size="13" fill="#6B5444">${xfmt(v)}</text>`; }
+  g += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#6B5444"/><line x1="${L}" y1="${T}" x2="${L}" y2="${B}" stroke="#6B5444"/>`;
+  g += `<text x="${(L+R)/2}" y="${B+44}" text-anchor="middle" font-size="14" font-weight="700" fill="#2B1B12">${xl}</text><text x="18" y="${(T+B)/2}" transform="rotate(-90 18 ${(T+B)/2})" text-anchor="middle" font-size="14" font-weight="700" fill="#2B1B12">${yl}</text>`;
+  return {g, X, Y};
+}
+const house = (x, y, col, r) => `<g transform="translate(${x},${y})"><path d="M${-r},${r*.2} L0,${-r} L${r},${r*.2} L${r*.75},${r*.2} L${r*.75},${r} L${-r*.75},${r} L${-r*.75},${r*.2} Z" fill="${col}" stroke="#2B1B12" stroke-width="1.5"/></g>`;
+
+/* ---------- Round 1: simple linear regression ---------- */
+function r1(){
+  photo('heroImg', 'heroCredit', PH.train);
+  $('heroKick').textContent = 'Round 1 · Linear regression'; $('heroTitle').textContent = 'Andheri: rent vs size';
+  $('tTag').textContent = 'Mission 1'; $('tTitle').textContent = 'Draw the rent line';
+  $('tText').textContent = 'These are 18 flats near Andheri station. Bigger flats cost more, but by how much? Drag the two sliders to lay a straight line through the houses.';
+  phone([['Mummy', 'Beta, reached? Eat something proper, not only vada pav.'], ['Broker Bhau', 'Andheri 1BHK, 450 sq ft, ekdum spacious, ₹44,000 only. Final final.'], ['You', 'Let me check the market first.', true]]);
+  const r = rng(11), data = Array.from({length:18}, () => flat(r, SUBURBS[2], {walk:8, sea:false, noise:2.6}));
+  S.d = data; S.lock = false;
+  const fit = ols(data.map(d => [d.area]), data.map(d => d.rent)); S.fit = fit;
+  $('ctl').innerHTML = `<h2>Your line</h2>
+    <div class="row"><span style="min-width:150px">Rent for 250 sq ft</span><input type="range" id="a" min="0" max="60" step=".5" value="30" aria-label="Rent at 250 square feet"><b id="av" style="min-width:80px"></b></div>
+    <div class="row"><span style="min-width:150px">Rent for 850 sq ft</span><input type="range" id="b" min="0" max="70" step=".5" value="30" aria-label="Rent at 850 square feet"><b id="bv" style="min-width:80px"></b></div>
+    <div class="meter"><div><b id="err">-</b><span>typical miss (red gaps)</span></div><div><b id="slope">-</b><span>extra rent per 100 sq ft</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Lock my line</button><span class="hint">Make the red gaps between houses and line as small as you can.</span></div>
+    <div id="deal"></div>`;
+  ['a', 'b'].forEach(id => $(id).oninput = draw1);
+  $('lock').onclick = lock1; draw1();
+}
+function line1(){ const a = +$('a').value, b = +$('b').value; return x => a + (b - a)*(x - 250)/600; }
+function draw1(){
+  const f = line1(), data = S.d, {g, X, Y} = axes('Flat size (sq ft)', 'Monthly rent', 200, 900, 0, 60, v => Math.round(v), v => K(v));
+  let s = g;
+  for (const d of data){ s += `<line x1="${X(d.area)}" y1="${Y(d.rent)}" x2="${X(d.area)}" y2="${Y(f(d.area))}" stroke="#C62828" stroke-width="2" opacity=".7"/>`; }
+  s += `<line x1="${X(200)}" y1="${Y(f(200))}" x2="${X(900)}" y2="${Y(f(900))}" stroke="#F28C28" stroke-width="5" stroke-linecap="round"/>`;
+  if (S.lock){ const o = S.fit.pred; s += `<line x1="${X(200)}" y1="${Y(o([200]))}" x2="${X(900)}" y2="${Y(o([900]))}" stroke="#127C7C" stroke-width="4" stroke-dasharray="10 7"/><text x="${X(880)}" y="${Y(o([880]))-12}" text-anchor="end" font-size="14" font-weight="700" fill="#127C7C">AI's best line</text>`; }
+  for (const d of data) s += house(X(d.area), Y(d.rent), '#FFD08A', 9);
+  if (S.lock) s += house(X(450), Y(44), "#C62828", 12) + `<text x="${X(450)+16}" y="${Y(44)+5}" font-size="14" font-weight="700" fill="#C62828">Bhau's flat: ₹44,000</text>`;
+  $('chart').innerHTML = s;
+  $('av').textContent = K(+$('a').value); $('bv').textContent = K(+$('b').value);
+  const e = rmse(data.map(d => f(d.area)), data.map(d => d.rent));
+  $('err').textContent = K(e); $('slope').textContent = K((+$('b').value - +$('a').value)/6);
+}
+function lock1(){
+  S.lock = true; $('a').disabled = $('b').disabled = true; $('lock').disabled = true; sfx('click');
+  const f = line1(), you = rmse(S.d.map(d => f(d.area)), S.d.map(d => d.rent)), best = rmse(S.d.map(d => S.fit.pred([d.area])), S.d.map(d => d.rent));
+  S.r1 = {you, best}; draw1();
+  const pred = f(450);
+  $('deal').innerHTML = `<p><b>Your line says</b> a 450 sq ft flat in Andheri should cost about <b>${K(pred)}</b>. Bhau wants <b>₹44,000</b>.</p><div class="row"><button class="btn alt" id="dDeal" type="button">Deal, take it</button><button class="btn" id="dHag" type="button">Haggle, too pricey</button></div>`;
+  $('dDeal').onclick = () => decide1(false); $('dHag').onclick = () => decide1(true);
+}
+function decide1(haggle){
+  const fair = S.fit.pred([450]), over = 44 > fair*1.1, right = haggle === over;
+  const linePts = Math.round(clamp(60 - (S.r1.you - S.r1.best)*20, 0, 60)), pts = linePts + (right ? 40 : 0);
+  finishRound(right ? 'Sharp eye, Mumbaikar!' : 'Bhau got you!', pts >= 60,
+    [[K(S.r1.you), 'your typical miss'], [K(S.r1.best), 'AI line\u2019s typical miss'], [K(fair), 'fair rent for 450 sq ft']],
+    `A regression line turns "bigger costs more" into a number: about ${K(S.fit.w[1]*100)} more for every extra 100 sq ft. The best line is the one with the smallest squared gaps, which is exactly what least squares finds. With it, Bhau's ₹44,000 is ${over ? 'well above' : 'close to'} the fair ${K(fair)}.`, pts);
+}
+
+/* ---------- Round 2: multiple regression ---------- */
+const FEATS = [['area', 'Flat size'], ['walk', 'Walk to station'], ['sea', 'Sea-facing'], ['base', 'Neighbourhood']];
+function r2(){
+  photo('heroImg', 'heroCredit', PH.towers);
+  $('heroKick').textContent = 'Round 2 · Multiple regression'; $('heroTitle').textContent = 'Virar to Colaba';
+  $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'Size alone is not enough';
+  $('tText').textContent = 'Now 40 flats from Virar to Colaba. Pick which clues your model may use. Goal: a typical miss under ₹3,000. Then judge three listings.';
+  phone([['Roommate (maybe)', 'Bro Virar is cheap. 1 hour train only. Fast train, if you get in.'], ['Broker Bhau', 'Sea-facing Bandra, 400 sq ft. Sea visible from bathroom window if you lean.'], ['Mummy', 'Station near is important. Your father walked 3 km daily, but don\u2019t do that.']]);
+  const r = rng(29); S.d = []; for (let i = 0; i < 40; i++) S.d.push(flat(r, SUBURBS[i % 5]));
+  S.on = {area:true, walk:false, sea:false, base:false};
+  const rr = rng(41);
+  S.lists = [flat(rr, SUBURBS[3], {area:400, walk:6, sea:true, noise:.1}), flat(rr, SUBURBS[0], {area:650, walk:18, sea:false, noise:.1}), flat(rr, SUBURBS[2], {area:520, walk:4, sea:false, noise:.1})];
+  S.lists[0].quote = S.lists[0].rent*1.02; S.lists[1].quote = S.lists[1].rent*1.38; S.lists[2].quote = S.lists[2].rent*.78;
+  S.lists.forEach(l => l.truth = l.quote/l.rent < .88 ? 'steal' : l.quote/l.rent > 1.12 ? 'loot' : 'fair');
+  $('ctl').innerHTML = `<h2>Choose your clues</h2><div class="row" id="feats">${FEATS.map(([k, n]) => `<button class="chipbtn" type="button" data-k="${k}" aria-pressed="${S.on[k]}">${n}</button>`).join('')}</div>
+    <div class="meter"><div><b id="m2err">-</b><span>typical miss</span></div><div><b id="m2r2">-</b><span>of the rent differences explained</span></div></div>
+    <div id="coefs" class="hint"></div>
+    <div class="row"><button class="btn" id="lock2" type="button">Use this model</button></div><div id="judge"></div>`;
+  document.querySelectorAll('#feats .chipbtn').forEach(b => b.onclick = () => { if (S.lock2) return; S.on[b.dataset.k] = !S.on[b.dataset.k]; b.setAttribute('aria-pressed', S.on[b.dataset.k]); sfx('click'); draw2(); });
+  $('lock2').onclick = lock2; S.lock2 = false; draw2();
+}
+const row2 = (d, keys) => keys.map(k => k === 'sea' ? (d.sea ? 1 : 0) : d[k]);
+function model2(){
+  const keys = Object.keys(S.on).filter(k => S.on[k]);
+  if (!keys.length) { const m = S.d.reduce((s, d) => s + d.rent, 0)/S.d.length; return {keys, pred: () => m, w:[m]}; }
+  const f = ols(S.d.map(d => row2(d, keys)), S.d.map(d => d.rent));
+  return {keys, pred: d => f.pred(row2(d, keys)), w: f.w};
+}
+function draw2(){
+  const M = model2(), P = S.d.map(d => M.pred(d)), Yv = S.d.map(d => d.rent), e = rmse(P, Yv);
+  $('m2err').textContent = K(e); $('m2err').className = e <= 3 ? 'good' : ''; $('m2r2').textContent = Math.round(clamp(rsq(P, Yv), 0, 1)*100) + '%';
+  const names = {area:'each extra 100 sq ft', walk:'each extra minute\u2019s walk', sea:'a sea view', base:'each step up in neighbourhood price level'};
+  $('coefs').innerHTML = M.keys.map((k, i) => { const w = M.w[i+1]*(k === 'area' ? 100 : 1)*1000; return `${names[k]}: <b>${w >= 0 ? '+' : '\u2212'}${INR(Math.abs(w))}</b>`; }).join(' · ') || 'No clues: the model just guesses the average rent for every flat.';
+  const {g, X, Y} = axes('What your model predicts', 'Actual rent', 0, 80, 0, 80, v => K(v), v => K(v));
+  let s = g + `<line x1="${X(0)}" y1="${Y(0)}" x2="${X(80)}" y2="${Y(80)}" stroke="#127C7C" stroke-width="3" stroke-dasharray="8 6"/><text x="${X(76)}" y="${Y(78)}" text-anchor="end" font-size="13" fill="#127C7C" font-weight="700">perfect guesses sit on this line</text>`;
+  const col = {Virar:'#FFE0B0', Borivali:'#FFC680', Andheri:'#F28C28', Bandra:'#C4501B', Colaba:'#8C1C13'};
+  S.d.forEach((d, i) => { s += house(X(clamp(P[i], 0, 80)), Y(d.rent), col[d.sub], 8); });
+  let lx = L + 10; for (const [n] of SUBURBS){ s += house(lx, T+10, col[n], 7) + `<text x="${lx+12}" y="${T+15}" font-size="12" fill="#2B1B12">${n}</text>`; lx += 92; }
+  if (S.lock2) S.lists.forEach((l, i) => { s += house(X(clamp(M.pred(l), 0, 80)), Y(l.quote), '#127C7C', 12) + `<text x="${X(clamp(M.pred(l), 0, 80))+15}" y="${Y(l.quote)+5}" font-size="13" font-weight="700" fill="#127C7C">Listing ${i+1}</text>`; });
+  $('chart').innerHTML = s; S.e2 = e;
+}
+function lock2(){
+  S.lock2 = true; $('lock2').disabled = true; sfx('click'); draw2();
+  const M = model2();
+  $('judge').innerHTML = '<p><b>Three listings just came in.</b> Compare each quote with what your model predicts.</p>' + S.lists.map((l, i) => `<div class="ticket" style="margin-top:8px"><b>Listing ${i+1}:</b> ${l.sub}, ${l.area} sq ft, ${l.walk} min to station${l.sea ? ', sea-facing' : ''}. Quote <b>${K(l.quote)}</b>, your model says <b>${K(M.pred(l))}</b>.<div class="row" style="margin-top:6px">${['steal', 'fair', 'loot'].map(c => `<button class="chipbtn" type="button" data-i="${i}" data-c="${c}">${c === 'steal' ? 'Steal (much cheaper)' : c === 'fair' ? 'Fair' : 'Loot (overpriced)'}</button>`).join('')}</div></div>`).join('') + '<div class="row" style="margin-top:8px"><button class="btn alt" id="sub2" type="button" disabled>Submit verdicts</button></div>';
+  S.ans = {};
+  document.querySelectorAll('#judge .chipbtn').forEach(b => b.onclick = () => { S.ans[b.dataset.i] = b.dataset.c; document.querySelectorAll(`#judge .chipbtn[data-i="${b.dataset.i}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); $('sub2').disabled = Object.keys(S.ans).length < 3; });
+  $('sub2').onclick = () => {
+    const right = S.lists.filter((l, i) => S.ans[i] === l.truth).length, errPts = S.e2 <= 3 ? 50 : Math.round(clamp(50 - (S.e2 - 3)*8, 0, 50)), pts = errPts + right*17 - (right === 3 ? 1 : 0);
+    finishRound(right === 3 ? 'Every listing read right!' : `${right} of 3 listings read right`, pts >= 60,
+      [[K(S.e2), 'your model\u2019s typical miss'], [Model2Keys(), 'clues used'], [S.lists.map(l => l.truth).join(' · '), 'the true verdicts']],
+      'Multiple regression lets rent depend on several clues at once. Size alone misleads, because a small flat in Colaba costs more than a big one in Virar. Each coefficient says what one clue is worth with the others held fixed.', pts);
+  };
+}
+function Model2Keys(){ return Object.keys(S.on).filter(k => S.on[k]).length + ' of 4'; }
+
+/* ---------- Round 3: overfitting ---------- */
+function r3(){
+  photo('heroImg', 'heroCredit', PH.marine);
+  $('heroKick').textContent = 'Round 3 · Overfitting'; $('heroTitle').textContent = 'Bandra: Bhau\u2019s special flats';
+  $('tTag').textContent = 'Mission 3'; $('tTitle').textContent = 'Wiggly lines lie';
+  $('tText').textContent = 'Only 10 Bandra flats this time, including two of Bhau\u2019s "special" ones. A wigglier curve can pass through every house. But will it predict next month\u2019s flats?';
+  phone([['Broker Bhau', 'My curve passes through every flat. 100% accurate. Trust me.'], ['Colleague', 'Bandra rents are mad. Last month a 300 sq ft flat went for ₹45k because it had a balcony.'], ['You', 'One weird flat is not a pattern.', true]]);
+  const r = rng(73), sub = SUBURBS[3];
+  S.tr = Array.from({length:10}, () => flat(r, sub, {walk:8, sea:false, noise:3.2}));
+  S.tr[3].rent += 9; S.tr[7].rent -= 7;
+  S.te = Array.from({length:12}, () => flat(r, sub, {walk:8, sea:false, noise:3.2}));
+  S.lock3 = false;
+  $('ctl').innerHTML = `<h2>How wiggly?</h2><div class="row"><span>Straight</span><input type="range" id="deg" min="1" max="8" value="1" aria-label="Curve wiggliness (polynomial degree)"><span>Wiggly</span><b id="degv" style="min-width:90px"></b></div>
+    <div class="meter"><div><b id="trE">-</b><span>miss on these 10 flats</span></div><div><b id="teE">?</b><span>miss on next month\u2019s flats</span></div></div>
+    <div class="row"><button class="btn" id="lock3" type="button">Lock this curve</button><span class="hint">Next month\u2019s 12 flats stay hidden until you lock.</span></div>`;
+  $('deg').oninput = draw3; $('lock3').onclick = lock3; draw3();
+}
+const sx = a => (a - 250)/600;
+function polyFit(deg){ const f = ols(S.tr.map(d => Array.from({length:deg}, (_, k) => sx(d.area)**(k+1))), S.tr.map(d => d.rent), 1e-7); return a => f.pred(Array.from({length:deg}, (_, k) => sx(a)**(k+1))); }
+function draw3(){
+  const deg = +$('deg').value, f = polyFit(deg);
+  $('degv').textContent = 'degree ' + deg;
+  const trE = rmse(S.tr.map(d => f(d.area)), S.tr.map(d => d.rent)); $('trE').textContent = K(trE);
+  const {g, X, Y} = axes('Flat size (sq ft)', 'Monthly rent', 200, 900, 0, 90, v => Math.round(v), v => K(v));
+  let s = g, pts = [];
+  for (let a = 220; a <= 880; a += 4){ const v = clamp(f(a), -20, 110); pts.push(`${X(a)},${Y(clamp(v, 0, 90))}`); }
+  s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#F28C28" stroke-width="5" stroke-linejoin="round"/>`;
+  S.tr.forEach(d => s += house(X(d.area), Y(d.rent), '#FFD08A', 9));
+  if (S.lock3){ S.te.forEach(d => s += house(X(d.area), Y(d.rent), '#127C7C', 8)); s += `<text x="${L+10}" y="${T+16}" font-size="13" font-weight="700" fill="#127C7C">teal: next month\u2019s flats</text>`; }
+  $('chart').innerHTML = s;
+}
+function lock3(){
+  S.lock3 = true; $('deg').disabled = true; $('lock3').disabled = true; sfx('click'); draw3();
+  const deg = +$('deg').value, errs = [];
+  for (let k = 1; k <= 8; k++){ const f = polyFit(k); errs.push(rmse(S.te.map(d => f(d.area)), S.te.map(d => d.rent))); }
+  const yours = errs[deg-1], best = Math.min(...errs), bestDeg = errs.indexOf(best) + 1;
+  $('teE').textContent = K(yours);
+  const pts = Math.round(100*clamp(1 - (yours - best)/Math.max(1, best*1.5), 0, 1));
+  setTimeout(() => finishRound(pts >= 80 ? 'Not fooled by the wiggles!' : 'The wiggles fooled you', pts >= 60,
+    [['degree ' + deg, 'your curve'], [K(yours), 'your miss on next month'], ['degree ' + bestDeg, 'best for next month']],
+    'A curve that passes through every point has memorised the noise, including Bhau\u2019s two odd flats. It looks perfect on old data and fails on new data: that is overfitting. Always judge a model on data it has not seen.', pts), 900);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+photo('startImg', 'startCredit', PH.vada); photo('endImg', 'endCredit', PH.marine);
+soundButton('btnSound'); newGame(); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>

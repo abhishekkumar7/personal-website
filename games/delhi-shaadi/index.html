@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shaadi Gatecrash Guard · AI Yatra: Delhi</title>
+<meta name="description" content="AI Yatra, Delhi: learn classification by spotting gatecrashers at a big Delhi wedding.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/yatra.css">
+<style>
+:root{--saffron:#E0457B;--acc-dark:#9C2453}
+select{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-weight:600;max-width:100%}
+.guest{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--paper2);border-radius:12px;padding:10px 12px;margin-top:8px}
+.guest .clues{font-size:14px;color:var(--muted)}
+.votes{display:flex;gap:2px;margin-top:4px}
+.votes i{width:10px;height:14px;border-radius:3px}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../../#games">AI Yatra · Delhi</a>
+  <span class="stat">Round <b id="hRound">1/3</b></span>
+  <span class="stat">Plates saved <b id="hWallet">₹0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+<div class="hero"><img id="heroImg" alt=""><div class="credit" id="heroCredit"></div><div class="cap"><div class="kick" id="heroKick"></div><h1 id="heroTitle"></h1></div></div>
+
+<main class="wrap">
+  <section class="board" aria-label="Chart"><svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Guest chart"></svg></section>
+  <aside class="side">
+    <div class="ticket"><div class="tag" id="tTag"></div><h3 id="tTitle"></h3><p id="tText" style="margin:0"></p></div>
+    <div class="phone" aria-label="Phone messages"><div class="ph-top"><span>21:47</span><span>Shaadi Wala Group</span></div><div id="msgs"></div></div>
+  </aside>
+  <section class="panel" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <div class="photo"><img id="startImg" alt=""><span class="credit" id="startCredit"></span></div>
+    <span class="hint" style="font-weight:800;letter-spacing:.12em">AI YATRA · STOP 2 OF 6</span>
+    <h1>Shaadi Gatecrash Guard</h1>
+    <p>Your cousin's wedding in Delhi. 800 guests on the list, 1,000 at the gate, food for 900. Chachi ji has made you head of security. Sort the real guests from the gatecrashers, without insulting a single relative. That is classification.</p>
+    <div class="steps"><div class="step"><span>1</span>Draw the line</div><div class="step"><span>2</span>Ask the right questions</div><div class="step"><span>3</span>Trust the aunty panel</div></div>
+    <div class="row"><button class="btn" id="btnStart" type="button">Chalo, gate pe!</button></div>
+    <p class="hint">All guests and families are made up. Photos: Wikimedia Commons, credited on each image.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal">
+    <span class="stamp" id="rStamp">PASSED</span>
+    <h2 id="rTitle"></h2>
+    <div class="meter" id="rMeter"></div>
+    <div class="lesson"><b>What you just learned: </b><span id="rLesson"></span></div>
+    <div class="row"><button class="btn" id="btnNext" type="button">Next round</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal">
+    <div class="photo"><img id="endImg" alt=""><span class="credit" id="endCredit"></span></div>
+    <span class="stamp">DELHI ✓</span>
+    <h1 id="eTitle"></h1>
+    <p id="eText"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="btn" id="btnAgain" type="button">Play again</button><a class="btn ghost" style="text-decoration:none" href="../../#games">Back to the games</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, show, hide, say, sfx, soundButton, rng, gauss, clamp} = Arcade;
+const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const PH = {
+  flowers:{file:'Flower decoration for Indian wedding.jpg', by:'Pavan santhosh.s', lic:'CC BY-SA 3.0', alt:'Flower decorations at an Indian wedding'},
+  gate:{file:'India Gate, New Delhi.jpg', by:'Yann', lic:'CC BY-SA 3.0', alt:'India Gate, New Delhi'},
+  chowk:{file:'Chandni Chowk, 2008 (10).JPG', by:'Bahnfrend', lic:'CC BY-SA 3.0', alt:'A busy street in Chandni Chowk, Delhi'},
+  fog:{file:"Humayun's Tomb in foggy winter morning.jpg", by:'Sudipta Maulik', lic:'CC BY-SA 4.0', alt:"Humayun's Tomb on a foggy winter morning"},
+  chole:{file:'Chole Bhature 2.jpg', by:'Gannu03', lic:'CC BY-SA 4.0', alt:'A plate of chole bhature'}
+};
+const src = p => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(p.file) + '?width=1280';
+const credit = p => `Photo: ${p.by}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}" target="_blank" rel="noopener">${p.lic}</a>, Wikimedia Commons`;
+function photo(i, c, p){ $(i).src = src(p); $(i).alt = p.alt; $(c).innerHTML = credit(p); }
+
+/* ---------- guests ---------- */
+function guest(r){
+  const crash = r() < .3;
+  const g = {crash,
+    buffet: clamp(Math.round(crash ? 52 + gauss(r)*16 : 30 + gauss(r)*15), 2, 90),
+    know: clamp(+(crash ? 2.8 + gauss(r)*2 : 6.8 + gauss(r)*2.1).toFixed(1), 0, 10),
+    card: r() < (crash ? .22 : .78), shagun: r() < (crash ? .2 : .82), dance: r() < (crash ? .75 : .5)};
+  return g;
+}
+const crowd = (seed, n) => { const r = rng(seed); return Array.from({length:n}, () => guest(r)); };
+const QS = [
+  {k:'card', q:'Has the invitation card?', f:g => g.card},
+  {k:'know', q:'Can name the groom\u2019s chacha?', f:g => g.know >= 5},
+  {k:'shagun', q:'Brought a shagun envelope?', f:g => g.shagun},
+  {k:'buffet', q:'More than 40 min at the buffet?', f:g => g.buffet > 40},
+  {k:'dance', q:'Danced hard at the baraat?', f:g => g.dance}
+];
+const acc = (data, pred) => data.filter(g => pred(g) === g.crash).length/data.length;
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {round:0, wallet:0, log:[]}; $('hWallet').textContent = INR(0); start(); }
+function money(d){ S.wallet += d; $('hWallet').textContent = INR(S.wallet); }
+function phone(list){ $('msgs').innerHTML = list.map(([w, t, me]) => `<div class="msg${me ? ' me' : ''}"><b>${w}</b>${t}</div>`).join(''); }
+function start(){ $('hRound').textContent = `${S.round+1}/3`; [r1, r2, r3][S.round](); }
+function finish(title, pass, meter, lesson, pts){
+  money(pts*150);
+  $('rTitle').textContent = title; $('rStamp').textContent = pass ? 'PASSED' : 'TRY HARDER'; $('rStamp').style.color = $('rStamp').style.borderColor = pass ? 'var(--green)' : 'var(--red)';
+  $('rMeter').innerHTML = meter.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('') + `<div><b>+${pts}</b><span>points</span></div>`;
+  $('rLesson').textContent = lesson; $('btnNext').textContent = S.round === 2 ? 'Finish the night' : 'Next round';
+  S.log.push({t:['Draw the line', 'Decision tree', 'Aunty panel'][S.round], pts});
+  sfx(pass ? 'good' : 'bad'); show('ovResult'); say(title + '. ' + lesson);
+}
+function next(){ hide('ovResult'); if (S.round === 2) return end(); S.round++; start(); }
+function end(){
+  const tot = S.log.reduce((s, l) => s + l.pts, 0);
+  $('eTitle').textContent = tot >= 250 ? 'Head of Security, for life!' : tot >= 170 ? 'Chachi ji is proud' : tot >= 100 ? 'Some plates went missing' : 'Bua ji is still upset';
+  $('eText').textContent = `You scored ${tot} of 300 and saved ${INR(S.wallet)} in plates. Classification is deciding which group each case belongs to, from its clues. You drew a boundary, built a decision tree, and used a random forest: the aunty panel.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span>${l.t}</span><b>+${l.pts}</b></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- chart helpers ---------- */
+const L = 70, R = 700, T = 20, B = 360;
+function axes(xl, yl, xmax, ymax){
+  const X = v => L + v/xmax*(R - L), Y = v => B - v/ymax*(B - T);
+  let g = `<rect width="720" height="420" fill="#fff"/>`;
+  for (let i = 0; i <= 5; i++){ const v = i*ymax/5; g += `<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#F1E4CC"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="#6B5444">${Math.round(v*10)/10}</text>`; }
+  for (let i = 0; i <= 6; i++){ const v = i*xmax/6; g += `<text x="${X(v)}" y="${B+20}" text-anchor="middle" font-size="13" fill="#6B5444">${Math.round(v)}</text>`; }
+  g += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#6B5444"/><line x1="${L}" y1="${T}" x2="${L}" y2="${B}" stroke="#6B5444"/><text x="${(L+R)/2}" y="${B+44}" text-anchor="middle" font-size="14" font-weight="700" fill="#2B1B12">${xl}</text><text x="18" y="${(T+B)/2}" transform="rotate(-90 18 ${(T+B)/2})" text-anchor="middle" font-size="14" font-weight="700" fill="#2B1B12">${yl}</text>`;
+  return {g, X, Y};
+}
+const person = (x, y, col, r, ring) => `<g transform="translate(${x},${y})"><circle cy="${-r*.55}" r="${r*.42}" fill="${col}" stroke="#2B1B12" stroke-width="1.2"/><path d="M${-r*.7},${r*.6} Q0,${-r*.4} ${r*.7},${r*.6} Z" fill="${col}" stroke="#2B1B12" stroke-width="1.2"/>${ring ? `<circle r="${r*1.25}" fill="none" stroke="#C62828" stroke-width="2"/>` : ''}</g>`;
+const CRASH = '#6B6B6B', GUEST = '#F2A900';
+
+/* ---------- Round 1: linear boundary vs logistic regression ---------- */
+function logistic(data){
+  const m = [45, 5], s = [20, 3]; let w = [0, 0, 0];
+  for (let it = 0; it < 1500; it++){
+    const gr = [0, 0, 0];
+    for (const g of data){ const x = [1, (g.buffet - m[0])/s[0], (g.know - m[1])/s[1]]; const p = 1/(1 + Math.exp(-(w[0] + w[1]*x[1] + w[2]*x[2]))); const e = p - (g.crash ? 1 : 0); x.forEach((v, i) => gr[i] += e*v); }
+    w = w.map((v, i) => v - .3*gr[i]/data.length);
+  }
+  // boundary: w0 + w1*(b-45)/20 + w2*(k-5)/3 = 0  ->  k = 5 - 3*(w0 + w1*(b-45)/20)/w2
+  return {prob: g => 1/(1 + Math.exp(-(w[0] + w[1]*(g.buffet - 45)/20 + w[2]*(g.know - 5)/3))), line: b => 5 - 3*(w[0] + w[1]*(b - 45)/20)/w[2]};
+}
+function r1(){
+  photo('heroImg', 'heroCredit', PH.gate);
+  $('heroKick').textContent = 'Round 1 · A straight boundary'; $('heroTitle').textContent = 'The gate at Chhatarpur';
+  $('tTag').textContent = 'Mission 1'; $('tTitle').textContent = 'Draw the line';
+  $('tText').textContent = 'Last year\u2019s wedding was caught on CCTV: gold guests were invited, grey ones were gatecrashers. Two clues: minutes at the buffet, and how well they know the family. Draw one straight line to split them.';
+  phone([['Chachi ji', 'Beta, nobody eats before the baraat arrives. NOBODY.'], ['Caterer', 'Bhaiya, plate count 800 tha, 1,000 log aa gaye.'], ['Unknown uncle', 'Do you know who my father is?']]);
+  S.tr = crowd(5, 120); S.te = crowd(77, 160); S.lr = logistic(S.tr); S.lock = false;
+  $('ctl').innerHTML = `<h2>Your boundary</h2>
+    <div class="row"><span style="min-width:170px">Line height at 0 min</span><input type="range" id="a" min="0" max="10" step=".1" value="5" aria-label="Boundary height at 0 minutes"><b id="av"></b></div>
+    <div class="row"><span style="min-width:170px">Line height at 90 min</span><input type="range" id="b" min="0" max="10" step=".1" value="5" aria-label="Boundary height at 90 minutes"><b id="bv"></b></div>
+    <div class="meter"><div><b id="accTr">-</b><span>correct on last year\u2019s CCTV</span></div><div><b id="accTe">?</b><span>correct tonight</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Open the gate</button><span class="hint">Below your line = stopped at the gate. Above = welcome, have a gulab jamun.</span></div>`;
+  ['a', 'b'].forEach(i => $(i).oninput = draw1); $('lock').onclick = lock1; draw1();
+}
+const line1 = () => { const a = +$('a').value, b = +$('b').value; return x => a + (b - a)*x/90; };
+const pred1 = g => g.know < line1()(g.buffet);
+function draw1(){
+  const f = line1(), {g, X, Y} = axes('Minutes at the buffet before the pheras', 'How well they know the family (0\u201310)', 90, 10);
+  let s = g + `<polygon points="${X(0)},${Y(f(0))} ${X(90)},${Y(f(90))} ${X(90)},${Y(0)} ${X(0)},${Y(0)}" fill="#C62828" opacity=".07"/>`;
+  s += `<line x1="${X(0)}" y1="${Y(clamp(f(0),0,10))}" x2="${X(90)}" y2="${Y(clamp(f(90),0,10))}" stroke="#E0457B" stroke-width="5" stroke-linecap="round"/><text x="${X(86)}" y="${Y(.4)}" text-anchor="end" font-size="13" font-weight="700" fill="#C62828">stopped at the gate</text>`;
+  if (S.lock){ s += `<line x1="${X(0)}" y1="${Y(clamp(S.lr.line(0),0,10))}" x2="${X(90)}" y2="${Y(clamp(S.lr.line(90),0,10))}" stroke="#127C7C" stroke-width="4" stroke-dasharray="10 7"/><text x="${X(4)}" y="${Y(clamp(S.lr.line(4),0,10)) - 10}" font-size="13" font-weight="700" fill="#127C7C">logistic regression\u2019s line</text>`; }
+  const data = S.lock ? S.te : S.tr;
+  for (const q of data) s += person(X(q.buffet), Y(q.know), q.crash ? CRASH : GUEST, 8, S.lock && pred1(q) !== q.crash);
+  s += person(L + 20, T + 12, GUEST, 7) + `<text x="${L+32}" y="${T+17}" font-size="12">invited</text>` + person(L + 100, T + 12, CRASH, 7) + `<text x="${L+112}" y="${T+17}" font-size="12">gatecrasher</text>` + (S.lock ? `<circle cx="${L+210}" cy="${T+12}" r="9" fill="none" stroke="#C62828" stroke-width="2"/><text x="${L+224}" y="${T+17}" font-size="12">your mistake (tonight)</text>` : '');
+  $('chart').innerHTML = s;
+  $('av').textContent = (+$('a').value).toFixed(1); $('bv').textContent = (+$('b').value).toFixed(1);
+  $('accTr').textContent = Math.round(acc(S.tr, pred1)*100) + '%';
+}
+function lock1(){
+  S.lock = true; $('a').disabled = $('b').disabled = $('lock').disabled = true; sfx('click'); draw1();
+  const you = acc(S.te, pred1), lr = acc(S.te, g => S.lr.prob(g) > .5);
+  const rel = S.te.filter(g => !g.crash && pred1(g)).length, ate = S.te.filter(g => g.crash && !pred1(g)).length;
+  $('accTe').textContent = Math.round(you*100) + '%';
+  const pts = Math.round(clamp(100 - (lr - you)*600, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'Gate held!' : 'Chaos at the gate', pts >= 60,
+    [[Math.round(you*100) + '%', 'you, correct tonight'], [Math.round(lr*100) + '%', 'logistic regression'], [rel, 'relatives you insulted'], [ate, 'gatecrashers who ate']],
+    'A classifier draws a boundary between groups. Logistic regression finds the best straight boundary and also gives a probability for each guest ("80% likely a gatecrasher"), so you can be stricter or kinder at the gate. Tonight\u2019s guests were new, so what matters is how the line does on them, not on last year.', pts), 900);
+}
+
+/* ---------- Round 2: decision tree ---------- */
+function split(data, q){ const y = data.filter(QS[q].f), n = data.filter(g => !QS[q].f(g)); return [y, n]; }
+const maj = d => d.filter(g => g.crash).length*2 > d.length;
+function buildTree(data, root, yes, no){
+  const [yD, nD] = split(data, root), t = {root, yes, no, yesD:yD, noD:nD};
+  if (yes >= 0){ const [a, b] = split(yD, yes); t.yL = [maj(a), maj(b)]; t.yS = [a, b]; }
+  if (no >= 0){ const [a, b] = split(nD, no); t.nL = [maj(a), maj(b)]; t.nS = [a, b]; }
+  return t;
+}
+function treeFn(t){ return g => { const y = QS[t.root].f(g), b = y ? t.yes : t.no; if (b < 0) return maj(y ? t.yesD : t.noD); const L2 = y ? t.yL : t.nL; return QS[b].f(g) ? L2[0] : L2[1]; }; }
+function bestTree(data){ let best = null; for (let r = 0; r < 5; r++) for (let y = -1; y < 5; y++) for (let n = -1; n < 5; n++){ if (y === r || n === r) continue; const t = buildTree(data, r, y, n), a = acc(data, treeFn(t)); if (!best || a > best.a) best = {t, a}; } return best.t; }
+function r2(){
+  photo('heroImg', 'heroCredit', PH.chowk);
+  $('heroKick').textContent = 'Round 2 · Decision tree'; $('heroTitle').textContent = 'Twenty questions at the gate';
+  $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'Ask the right questions';
+  $('tText').textContent = 'Lines are hard to explain to Chachi ji. Questions are easy. Pick the first question to ask at the gate, then one follow-up for each answer. The tree decides the rest.';
+  phone([['Chachi ji', 'Ask everyone the groom\u2019s chacha\u2019s name. Only family knows it\u2019s Pappu.'], ['Groom\u2019s best friend', 'Bro half my college is coming, they don\u2019t have cards 😅'], ['Caterer', 'Paneer tikka khatam. Second round in 20 min.']]);
+  S.tr = crowd(21, 200); S.te = crowd(93, 200);
+  const opts = (none) => `${none ? '<option value="-1">Decide here (no more questions)</option>' : ''}${QS.map((q, i) => `<option value="${i}">${q.q}</option>`).join('')}`;
+  $('ctl').innerHTML = `<h2>Build your tree</h2>
+    <div class="row"><label for="qr" style="min-width:150px"><b>First question</b></label><select id="qr">${opts(false)}</select></div>
+    <div class="row"><label for="qy" style="min-width:150px">If <b>yes</b>, then ask</label><select id="qy">${opts(true)}</select></div>
+    <div class="row"><label for="qn" style="min-width:150px">If <b>no</b>, then ask</label><select id="qn">${opts(true)}</select></div>
+    <div class="meter"><div><b id="t2tr">-</b><span>correct on last year\u2019s guests</span></div><div><b id="t2te">?</b><span>correct tonight</span></div></div>
+    <div class="row"><button class="btn" id="lock2" type="button">Use this tree tonight</button></div>`;
+  $('qr').value = '4'; $('qy').value = '-1'; $('qn').value = '-1';
+  ['qr', 'qy', 'qn'].forEach(i => $(i).onchange = draw2); $('lock2').onclick = lock2; draw2();
+}
+function curTree(){ const r = +$('qr').value; let y = +$('qy').value, n = +$('qn').value; if (y === r) y = -1; if (n === r) n = -1; return buildTree(S.tr, r, y, n); }
+function draw2(other){
+  const t = other || curTree();
+  $('t2tr').textContent = Math.round(acc(S.tr, treeFn(t))*100) + '%';
+  const node = (x, y, w, txt, col) => `<rect x="${x-w/2}" y="${y-22}" width="${w}" height="44" rx="10" fill="${col}" stroke="#2B1B12" stroke-width="1.5"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="13" font-weight="700" fill="#2B1B12">${txt}</text>`;
+  const leaf = (x, y, d) => { const c = d.filter(g => g.crash).length, m = maj(d); return `<rect x="${x-62}" y="${y-26}" width="124" height="52" rx="10" fill="${m ? '#E6E6E6' : '#FFE9A8'}" stroke="${m ? '#6B6B6B' : '#C48A00'}" stroke-width="2"/><text x="${x}" y="${y-4}" text-anchor="middle" font-size="13" font-weight="800" fill="${m ? '#C62828' : '#2E7D32'}">${m ? 'Stop at gate' : 'Welcome!'}</text><text x="${x}" y="${y+14}" text-anchor="middle" font-size="11" fill="#6B5444">${c} crashers of ${d.length}</text>`; };
+  const edge = (x1, y1, x2, y2, lab) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#6B5444" stroke-width="2"/><text x="${(x1+x2)/2 + (x2 > x1 ? 8 : -8)}" y="${(y1+y2)/2}" text-anchor="${x2 > x1 ? 'start' : 'end'}" font-size="13" font-weight="800" fill="#127C7C">${lab}</text>`;
+  let s = `<rect width="720" height="420" fill="#fff"/>` + edge(360, 62, 180, 170, 'yes') + edge(360, 62, 540, 170, 'no') + node(360, 50, 330, QS[t.root].q, '#FFD6E5');
+  [['yes', 180, t.yes, t.yesD, t.yS], ['no', 540, t.no, t.noD, t.nS]].forEach(([k, x, q, d, sub]) => {
+    if (q < 0) s += leaf(x, 190, d);
+    else { s += edge(x, 192, x - 90, 300, 'yes') + edge(x, 192, x + 90, 300, 'no') + node(x, 180, 300, QS[q].q, '#FFD6E5') + leaf(x - 90, 320, sub[0]) + leaf(x + 90, 320, sub[1]); }
+  });
+  if (other) s += `<text x="360" y="405" text-anchor="middle" font-size="14" font-weight="700" fill="#127C7C">This is the AI\u2019s best tree (it tried every combination on last year\u2019s guests)</text>`;
+  $('chart').innerHTML = s;
+}
+function lock2(){
+  const t = curTree(), you = acc(S.te, treeFn(t)), bt = bestTree(S.tr), ai = acc(S.te, treeFn(bt));
+  $('t2te').textContent = Math.round(you*100) + '%'; ['qr', 'qy', 'qn', 'lock2'].forEach(i => $(i).disabled = true); sfx('click');
+  setTimeout(() => draw2(bt), 1200);
+  const pts = Math.round(clamp(100 - (ai - you)*600, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'Chachi ji approves the questions!' : 'Wrong questions, beta', pts >= 60,
+    [[Math.round(you*100) + '%', 'your tree tonight'], [Math.round(ai*100) + '%', 'the AI\u2019s best tree'], [QS[bt.root].q, 'best first question']],
+    'A decision tree asks one yes/no question at a time, choosing first the question that splits the crowd most cleanly. Its big plus: anyone can read it and argue with it, which a probability from logistic regression cannot offer. Its weakness: a few questions can miss the odd case.', pts), 2600);
+}
+
+/* ---------- Round 3: random forest (the aunty panel) ---------- */
+function aunty(data, r){
+  const boot = Array.from({length:data.length}, () => data[Math.floor(r()*data.length)]);
+  const qs = [0, 1, 2, 3, 4].sort(() => r() - .5).slice(0, 3);
+  let best = null;
+  for (const a of qs) for (const y of [-1, ...qs]) for (const n of [-1, ...qs]){ if (y === a || n === a) continue; const t = buildTree(boot, a, y, n), s = acc(boot, treeFn(t)); if (!best || s > best.s) best = {t, s}; }
+  return treeFn(best.t);
+}
+const NAMES = ['Chachi ji', 'Bua ji', 'Mami ji', 'Tai ji', 'Masi ji', 'Phuphi ji', 'Dadi ji'];
+function r3(){
+  photo('heroImg', 'heroCredit', PH.fog);
+  $('heroKick').textContent = 'Round 3 · Random forest'; $('heroTitle').textContent = 'The aunty panel';
+  $('tTag').textContent = 'Mission 3'; $('tTitle').textContent = 'Many aunties beat one';
+  $('tText').textContent = 'The fog has rolled in and the gate is chaos. Each aunty remembers different guests and asks different questions, and each one is sometimes wrong. Let them vote.';
+  phone([['Bua ji', 'I know EVERYONE in this family. Except the new ones.'], ['Mami ji', 'Bua ji is wrong 1 in 4 times. I keep count.'], ['You', 'Okay, all aunties vote. Majority wins.', true]]);
+  const r = rng(301); S.tr = crowd(31, 200); S.te = crowd(131, 240);
+  S.panel = Array.from({length:31}, () => aunty(S.tr, r));
+  const vote = (g, n) => S.panel.slice(0, n).filter(f => f(g)).length;
+  S.vote = vote;
+  S.sizes = [1, 3, 7, 15, 31].map(n => ({n, a: acc(S.te, g => vote(g, n)*2 > n)}));
+  S.single = S.panel.map(f => acc(S.te, f));
+  // tricky guests: where the panel of 15 is split
+  S.tricky = S.te.filter(g => { const v = vote(g, 15); return v >= 4 && v <= 11; }).slice(0, 5);
+  S.ans = {};
+  $('ctl').innerHTML = `<h2>Size of the aunty panel</h2><div class="row"><span>1 aunty</span><input type="range" id="n" min="0" max="4" value="0" aria-label="Panel size"><span>31 aunties</span><b id="nv" style="min-width:110px"></b></div>
+    <p class="hint" style="margin:0">Now the tricky guests at the gate. The 15-aunty panel\u2019s votes are shown (grey = gatecrasher, gold = guest). You decide.</p>
+    <div id="tricky">${S.tricky.map((g, i) => `<div class="guest"><div><b>Guest ${i+1}</b><div class="clues">${g.card ? 'has a card' : 'no card'} · ${g.know >= 5 ? 'knows chacha\u2019s name' : 'doesn\u2019t know chacha\u2019s name'} · ${g.shagun ? 'brought shagun' : 'no shagun'} · ${g.buffet} min at buffet · ${g.dance ? 'danced hard' : 'didn\u2019t dance'}</div><div class="votes">${Array.from({length:15}, (_, k) => `<i style="background:${k < vote(g, 15) ? CRASH : GUEST}"></i>`).join('')}</div></div><div class="row"><button class="chipbtn" type="button" data-i="${i}" data-v="in">Let in</button><button class="chipbtn" type="button" data-i="${i}" data-v="out">Stop</button></div></div>`).join('')}</div>
+    <div class="row"><button class="btn" id="lock3" type="button" disabled>Final decisions</button></div>`;
+  $('n').oninput = draw3; draw3();
+  document.querySelectorAll('#tricky .chipbtn').forEach(b => b.onclick = () => { S.ans[b.dataset.i] = b.dataset.v; document.querySelectorAll(`#tricky .chipbtn[data-i="${b.dataset.i}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); $('lock3').disabled = Object.keys(S.ans).length < S.tricky.length; sfx('click'); });
+  $('lock3').onclick = lock3;
+}
+function draw3(){
+  const k = +$('n').value, cur = S.sizes[k]; $('nv').textContent = cur.n + (cur.n === 1 ? ' aunty' : ' aunties');
+  let s = `<rect width="720" height="420" fill="#fff"/><text x="360" y="34" text-anchor="middle" font-size="16" font-weight="700" fill="#2B1B12">Correct decisions tonight, by size of the panel</text>`;
+  const lo = .6, hi = 1, X0 = 110, W = 100, H = 290, base = 370, Yv = a => base - (a - lo)/(hi - lo)*H;
+  for (let i = 0; i < 5; i++){
+    const z = S.sizes[i], x = X0 + i*(W + 22), on = i <= k;
+    s += `<rect x="${x}" y="${Yv(z.a)}" width="${W}" height="${base - Yv(z.a)}" rx="8" fill="${on ? (i === k ? '#E0457B' : '#F7B6CC') : '#EFE6D6'}"/>`;
+    s += `<text x="${x + W/2}" y="${Yv(z.a) - 8}" text-anchor="middle" font-size="16" font-weight="800" fill="${on ? '#2B1B12' : '#B9A88F'}">${on ? Math.round(z.a*100) + '%' : '?'}</text>`;
+    s += `<text x="${x + W/2}" y="${base + 20}" text-anchor="middle" font-size="13" fill="#6B5444">${z.n} ${z.n === 1 ? 'aunty' : 'aunties'}</text>`;
+  }
+  const mn = Math.min(...S.single), mx = Math.max(...S.single);
+  s += `<line x1="90" y1="${Yv(mn)}" x2="700" y2="${Yv(mn)}" stroke="#6B6B6B" stroke-dasharray="5 5"/><line x1="90" y1="${Yv(mx)}" x2="700" y2="${Yv(mx)}" stroke="#6B6B6B" stroke-dasharray="5 5"/><text x="96" y="${Yv(mn) + 16}" font-size="12" fill="#6B5444">worst single aunty ${Math.round(mn*100)}%</text><text x="96" y="${Yv(mx) - 6}" font-size="12" fill="#6B5444">best single aunty ${Math.round(mx*100)}%</text>`;
+  $('chart').innerHTML = s;
+}
+function lock3(){
+  const right = S.tricky.filter((g, i) => (S.ans[i] === 'out') === g.crash).length;
+  const big = S.sizes[4].a, one = S.sizes[0].a;
+  const pts = Math.round(right/S.tricky.length*100);
+  $('lock3').disabled = true; $('n').value = 4; draw3();
+  finish(right >= 4 ? 'The panel has spoken!' : `${right} of ${S.tricky.length} tricky guests right`, pts >= 60,
+    [[Math.round(one*100) + '%', 'one aunty alone'], [Math.round(big*100) + '%', 'panel of 31'], [S.tricky.map(g => g.crash ? 'crasher' : 'guest').join(', '), 'the truth about the tricky five']],
+    'A random forest is an aunty panel: many small decision trees, each trained on a different sample of guests and a different set of questions. Each tree makes its own mistakes, but they rarely make the same ones, so the majority vote is steadier than any single tree.', pts);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+photo('startImg', 'startCredit', PH.flowers); photo('endImg', 'endCredit', PH.chole);
+soundButton('btnSound'); newGame(); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>
