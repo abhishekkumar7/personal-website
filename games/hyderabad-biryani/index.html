@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biryani Matchmaker · AI Yatra: Hyderabad</title>
+<meta name="description" content="AI Yatra, Hyderabad: learn nearest neighbours and recommender systems by matching customers with the right biryani.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/yatra.css">
+<style>
+/* Hyderabad theme: deep green, saffron and gold; dum-pot and plate motifs */
+:root{--paper:#FFF7E3;--paper2:#F8EBC8;--line:#E4CC8E;--maroon:#0F5B3A;--saffron:#E8890C;--acc-dark:#A25C00;--teal:#0F5B3A;--gold:#C9A227}
+.topbar{border-bottom:5px solid #C9A227;background-image:radial-gradient(circle at 12px 50%,rgba(201,162,39,.35) 5px,transparent 6px);background-size:34px 100%}
+.topbar .logo::before{content:"\2B53 ";color:#E8C14B}
+.hero::after{background:linear-gradient(180deg,rgba(10,40,25,.05) 30%,rgba(10,40,25,.82))}
+.board{border-color:#C9A227;background:#FFFDF5}
+.ticket{border-color:#0F5B3A;background:#FBEFC9}
+.ticket .tag{color:#0F5B3A}
+.ticket::after{content:"";position:absolute;right:10px;bottom:10px;opacity:.55;width:26px;height:26px;border-radius:50%;border:3px double #C9A227;background:radial-gradient(circle,#E8890C 0 30%,transparent 32%)}
+.stamp{border-color:#E8890C;color:#E8890C}
+.btn.alt{background:#0F5B3A;box-shadow:0 4px 0 #083823}
+select{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-weight:600;max-width:100%}
+.cust{background:var(--paper2);border-radius:12px;padding:10px 12px;margin-top:8px;display:grid;gap:6px}
+.cust .who{font-weight:700}
+.cust .opts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px;vertical-align:-1px;border:1px solid #2B1B12}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../../#games">AI Yatra · Hyderabad</a>
+  <span class="stat">Round <b id="hRound">1/3</b></span>
+  <span class="stat">Plates sold <b id="hWallet">₹0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+<div class="hero"><img id="heroImg" alt=""><div class="credit" id="heroCredit"></div><div class="cap"><div class="kick" id="heroKick"></div><h1 id="heroTitle"></h1></div></div>
+
+<main class="wrap">
+  <section class="board" aria-label="Chart"><svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Customer chart"></svg><div class="legend" id="legend"></div></section>
+  <aside class="side">
+    <div class="ticket"><div class="tag" id="tTag"></div><h3 id="tTitle"></h3><p id="tText" style="margin:0"></p></div>
+    <div class="phone" aria-label="Phone messages"><div class="ph-top"><span>13:05</span><span>Biryani Loyalty Wars</span></div><div id="msgs"></div></div>
+  </aside>
+  <section class="panel" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <div class="photo"><img id="startImg" alt=""><span class="credit" id="startCredit"></span></div>
+    <span class="hint" style="font-weight:800;letter-spacing:.12em">AI YATRA · STOP 4 OF 6</span>
+    <h1>Biryani Matchmaker</h1>
+    <p>Hyderabad takes biryani very, very seriously. Everyone has a favourite place and will defend it with their life, or at least until the next Irani chai. You run the recommendation desk of a food app. Match each customer to a place they will love, using what people like them chose. That is nearest neighbours and recommender systems.</p>
+    <div class="steps"><div class="step"><span>1</span>People like you (k-NN)</div><div class="step"><span>2</span>How many neighbours?</div><div class="step"><span>3</span>Fill the ratings grid</div></div>
+    <div class="row"><button class="btn" id="btnStart" type="button">Hau, chalo!</button></div>
+    <p class="hint">All customers and restaurants are made up. Photos: Wikimedia Commons, credited on each image.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <span class="stamp" id="rStamp">PASSED</span>
+    <h2 id="rTitle"></h2>
+    <div class="meter" id="rMeter"></div>
+    <div class="lesson"><b>What you just learned: </b><span id="rLesson"></span></div>
+    <div class="row"><button class="btn" id="btnNext" type="button">Next round</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+    <div class="photo"><img id="endImg" alt=""><span class="credit" id="endCredit"></span></div>
+    <span class="stamp">HYDERABAD ✓</span>
+    <h1 id="eTitle"></h1>
+    <p id="eText"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="btn" id="btnAgain" type="button">Play again</button><a class="btn ghost" style="text-decoration:none" href="../../#games">Back to the games</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, show, hide, say, sfx, soundButton, rng, gauss, clamp} = Arcade;
+const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const PH = {
+  charminar:{file:'Iconic Charminar in Hyderabad, India.jpg', by:'Ravi Dwivedi', lic:'CC BY-SA 4.0', alt:'The Charminar in Hyderabad'},
+  biryani:{file:'Biryani in Hyderabad.jpg', by:'Medhi jyoti', lic:'CC BY 4.0', alt:'A plate of Hyderabadi biryani'},
+  chai:{file:'Irani chai and osmania biscuits.jpg', by:'manojkumar chidambaram', lic:'CC BY-SA 4.0', alt:'Irani chai with Osmania biscuits'},
+  hitec:{file:'Hitec City, Hyderabad (26528).jpg', by:'Syced', lic:'CC0', alt:'HITEC City, Hyderabad'},
+  golconda:{file:'Golconda Fort and Hyderabad city.jpg', by:'iMahesh', lic:'CC BY-SA 4.0', alt:'Golconda Fort above the city of Hyderabad'}
+};
+const src = p => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(p.file) + '?width=1280';
+const credit = p => `Photo: ${p.by}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}" target="_blank" rel="noopener">${p.lic}</a>, Wikimedia Commons`;
+function photo(i, c, p){ $(i).src = src(p); $(i).alt = p.alt; $(c).innerHTML = credit(p); }
+
+/* ---------- places and customers ---------- */
+const PL = [
+  {n:'Gully Handi', sp:8.2, bu:150, tr:.25, c:'#D93025'},
+  {n:'Royal Zafran', sp:8, bu:470, tr:.7, c:'#8E44AD'},
+  {n:'Nawab\u2019s Plate', sp:2.8, bu:450, tr:.55, c:'#1E7BD6'},
+  {n:'Old City Dum', sp:2.5, bu:150, tr:.2, c:'#2E9E4B'},
+  {n:'Dum Pot House', sp:5.3, bu:300, tr:.45, c:'#E8890C'}
+];
+const BMIN = 100, BMAX = 550;
+const nrm = c => [c.sp/10, (c.bu - BMIN)/(BMAX - BMIN), c.tr];
+function mk(r, wTr, noise){
+  const c = {sp:+(r()*10).toFixed(1), bu:Math.round((BMIN + r()*(BMAX - BMIN))/10)*10, tr:+r().toFixed(2)};
+  const f = nrm(c); let best = 0, bs = 1e9;
+  PL.forEach((p, i) => { const q = nrm({sp:p.sp, bu:p.bu, tr:p.tr}), s = (f[0] - q[0])**2 + (f[1] - q[1])**2 + wTr*(f[2] - q[2])**2 + gauss(r)*noise; if (s < bs){ bs = s; best = i; } });
+  c.fav = best; return c;
+}
+const crowd = (seed, n, wTr, noise) => { const r = rng(seed); return Array.from({length:n}, () => mk(r, wTr, noise)); };
+function dist(a, b, w){ const x = nrm(a), y = nrm(b); return Math.sqrt(w[0]*(x[0] - y[0])**2 + w[1]*(x[1] - y[1])**2 + w[2]*(x[2] - y[2])**2); }
+function knn(tr, q, k, w, skip){
+  const d = []; tr.forEach((t, i) => { if (i !== skip) d.push([dist(q, t, w), i]); }); d.sort((a, b) => a[0] - b[0]);
+  const top = d.slice(0, k), votes = PL.map(() => 0); top.forEach(([, i]) => votes[tr[i].fav]++);
+  let best = 0; votes.forEach((v, i) => { if (v > votes[best]) best = i; });
+  const mx = Math.max(...votes), tied = votes.map((v, i) => v === mx ? i : -1).filter(i => i >= 0);
+  if (tied.length > 1) for (const [, i] of top){ if (tied.includes(tr[i].fav)){ best = tr[i].fav; break; } }
+  return {pick:best, votes, top:top.map(t => t[1])};
+}
+const acc = (tr, te, k, w) => te.filter(q => knn(tr, q, k, w).pick === q.fav).length/te.length;
+const legend = () => $('legend').innerHTML = PL.map(p => `<span><i style="background:${p.c}"></i>${p.n}</span>`).join('');
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {round:0, wallet:0, log:[]}; $('hWallet').textContent = INR(0); start(); }
+function money(d){ S.wallet += d; $('hWallet').textContent = INR(S.wallet); }
+function phone(list){ $('msgs').innerHTML = list.map(([w, t, me]) => `<div class="msg${me ? ' me' : ''}"><b>${w}</b>${t}</div>`).join(''); }
+function start(){ $('hRound').textContent = `${S.round+1}/3`; $('legend').innerHTML = ''; [r1, r2, r3][S.round](); }
+function finish(title, pass, meter, lesson, pts){
+  money(pts*180);
+  $('rTitle').textContent = title; $('rStamp').textContent = pass ? 'PASSED' : 'TRY HARDER'; $('rStamp').style.color = $('rStamp').style.borderColor = pass ? 'var(--green)' : 'var(--red)';
+  $('rMeter').innerHTML = meter.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('') + `<div><b>+${pts}</b><span>points</span></div>`;
+  $('rLesson').textContent = lesson; $('btnNext').textContent = S.round === 2 ? 'Finish the lunch' : 'Next round';
+  S.log.push({t:['People like you', 'How many neighbours?', 'Ratings grid'][S.round], pts});
+  sfx(pass ? 'good' : 'bad'); show('ovResult'); say(title + '. ' + lesson);
+}
+function next(){ hide('ovResult'); if (S.round === 2) return end(); S.round++; start(); }
+function end(){
+  const tot = S.log.reduce((s, l) => s + l.pts, 0);
+  $('eTitle').textContent = tot >= 250 ? 'Biryani Matchmaker Supreme!' : tot >= 170 ? 'Everyone left happy' : tot >= 100 ? 'Some plates came back' : 'Try the Irani chai first';
+  $('eText').textContent = `You scored ${tot} of 300 and sold ${INR(S.wallet)} of biryani. A recommender looks at similar people. k-NN asks "who is closest to this customer?"; the choice of k and of what counts as close changes the answer; and collaborative filtering fills a ratings grid from people who liked the same things.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span>${l.t}</span><b>+${l.pts}</b></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- chart helpers ---------- */
+const L = 70, R = 700, T = 20, B = 360;
+function axes(xl, yl, x0, x1, y0, y1, fx, fy){
+  const X = v => L + (v - x0)/(x1 - x0)*(R - L), Y = v => B - (v - y0)/(y1 - y0)*(B - T);
+  let g = `<rect width="720" height="420" fill="#fff"/>`;
+  for (let i = 0; i <= 5; i++){ const v = y0 + i*(y1 - y0)/5; g += `<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#F1E4CC"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="#6B5444">${fy(v)}</text>`; }
+  for (let i = 0; i <= 5; i++){ const v = x0 + i*(x1 - x0)/5; g += `<text x="${X(v)}" y="${B+20}" text-anchor="middle" font-size="13" fill="#6B5444">${fx(v)}</text>`; }
+  g += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#6B5444"/><line x1="${L}" y1="${T}" x2="${L}" y2="${B}" stroke="#6B5444"/><text x="${(L+R)/2}" y="${B+44}" text-anchor="middle" font-size="14" font-weight="700">${xl}</text><text x="18" y="${(T+B)/2}" transform="rotate(-90 18 ${(T+B)/2})" text-anchor="middle" font-size="14" font-weight="700">${yl}</text>`;
+  return {g, X, Y};
+}
+
+/* ---------- Round 1: k-NN ---------- */
+function r1(){
+  photo('heroImg', 'heroCredit', PH.biryani); legend();
+  $('heroKick').textContent = 'Round 1 · k-nearest neighbours'; $('heroTitle').textContent = 'People with your taste went here';
+  $('tTag').textContent = 'Mission 1'; $('tTitle').textContent = 'Recommend to six new customers';
+  $('tText').textContent = 'Each dot is a past customer, placed by how spicy they like it and what they pay, coloured by the place they loved most. Six new customers (numbered stars) just opened the app. Look at their closest dots, pick the place, and use "Show 5 nearest" if you like.';
+  phone([['Irfan, delivery', 'Bhai, customer wants "medium spicy". In Hyderabad that means ghee-ka-aansoo.'], ['Sana, HITEC City', 'Team lunch, 12 people, 12 different favourite places. Hau, help.'], ['App manager', 'Recommend like a friend, not like a brochure.']]);
+  S.tr = crowd(7, 140, .1, .06); const w = [1, 1, 0];
+  for (let seed = 500;; seed++){ const te = crowd(seed, 6, .1, .06); if (te.filter(q => knn(S.tr, q, 5, w).pick === q.fav).length >= 5){ S.te = te; break; } }
+  S.sel = -1; S.ans = {}; S.lock = false; S.w = w;
+  $('ctl').innerHTML = `<h2>Your six recommendations</h2><div id="cl"></div><div class="row"><button class="btn" id="lock" type="button" disabled>Send recommendations</button><span class="hint">Choose a place for each customer first.</span></div>`;
+  $('cl').innerHTML = S.te.map((c, i) => `<div class="cust"><div class="who">Customer ${i+1}: spice ${c.sp}/10, budget ${INR(c.bu)} a plate</div><div class="opts"><label class="sr" for="s${i}">Place for customer ${i+1}</label><select id="s${i}"><option value="">Choose a place</option>${PL.map((p, j) => `<option value="${j}">${p.n}</option>`).join('')}</select><button class="chipbtn" type="button" data-n="${i}" aria-pressed="false">Show 5 nearest</button></div></div>`).join('');
+  S.te.forEach((c, i) => $('s' + i).onchange = () => { S.ans[i] = +$('s' + i).value; if ($('s' + i).value === '') delete S.ans[i]; $('lock').disabled = Object.keys(S.ans).length < 6; sfx('click'); });
+  document.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { S.sel = S.sel === +b.dataset.n ? -1 : +b.dataset.n; document.querySelectorAll('[data-n]').forEach(x => x.setAttribute('aria-pressed', +x.dataset.n === S.sel)); draw1(); });
+  $('lock').onclick = lock1; draw1();
+}
+function draw1(){
+  const {g, X, Y} = axes('Spice tolerance (0 mild, 10 very spicy)', 'Budget per plate', 0, 10, BMIN, BMAX, v => Math.round(v), v => '\u20B9' + Math.round(v));
+  let s = g;
+  S.tr.forEach(t => s += `<circle cx="${X(t.sp)}" cy="${Y(t.bu)}" r="5.5" fill="${PL[t.fav].c}" opacity=".8" stroke="#fff" stroke-width="1"/>`);
+  if (S.sel >= 0){ const q = S.te[S.sel], k = knn(S.tr, q, 5, S.w); k.top.forEach(i => s += `<line x1="${X(q.sp)}" y1="${Y(q.bu)}" x2="${X(S.tr[i].sp)}" y2="${Y(S.tr[i].bu)}" stroke="#2B1B12" stroke-width="2"/><circle cx="${X(S.tr[i].sp)}" cy="${Y(S.tr[i].bu)}" r="9" fill="none" stroke="#2B1B12" stroke-width="2"/>`); }
+  S.te.forEach((q, i) => {
+    const star = `M0,-13 L3.8,-4 L13,-4 L5.5,2 L8,11 L0,5.5 L-8,11 L-5.5,2 L-13,-4 L-3.8,-4 Z`;
+    s += `<g transform="translate(${X(q.sp)},${Y(q.bu)})"><path d="${star}" fill="${S.lock ? PL[q.fav].c : '#fff'}" stroke="#2B1B12" stroke-width="2.5"/><text y="4" text-anchor="middle" font-size="11" font-weight="800" fill="${S.lock ? '#fff' : '#2B1B12'}">${i+1}</text></g>`;
+  });
+  $('chart').setAttribute('aria-label', 'Scatter plot of 140 past customers by spice tolerance and budget, coloured by favourite biryani place, with six new customers as numbered stars.');
+  $('chart').innerHTML = s;
+}
+function lock1(){
+  S.lock = true; $('lock').disabled = true; S.te.forEach((c, i) => $('s' + i).disabled = true); sfx('click'); draw1();
+  const right = S.te.filter((q, i) => S.ans[i] === q.fav).length, ai = S.te.filter(q => knn(S.tr, q, 5, S.w).pick === q.fav).length;
+  const wrong = S.te.map((q, i) => S.ans[i] === q.fav ? null : `${i+1}: ${PL[q.fav].n}`).filter(Boolean);
+  const pts = Math.round(right/6*100);
+  finish(right >= 5 ? 'Every plate a hit!' : `${right} of 6 matched`, right >= 4,
+    [[right + ' / 6', 'your matches'], [ai + ' / 6', 'k-NN with k = 5'], [wrong.length ? wrong.join('; ') : 'none', 'what they actually loved (your misses)']],
+    'k-nearest neighbours has no formula to learn. To answer for a new customer it finds the k most similar past customers and lets them vote. "People with your taste went here" is exactly this. It is simple and easy to explain, but it needs a sensible idea of "similar".', pts);
+}
+
+/* ---------- Round 2: choosing k and distance ---------- */
+function r2(){
+  photo('heroImg', 'heroCredit', PH.chai); legend();
+  $('heroKick').textContent = 'Round 2 · Choosing k and distance'; $('heroTitle').textContent = 'Irani chai and an argument';
+  $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'Tune the neighbours';
+  $('tText').textContent = 'Now each customer also says how far they will travel. Set how many neighbours vote (k) and how much each clue counts in "closeness": spicy or mild, cheap or pricey, near or far. The curve shows how well your settings do on customers we already know (each one is hidden in turn and predicted from the rest).';
+  phone([['Sana, HITEC City', 'Some people will cross the whole city for one handi. Some will not cross the road.'], ['Irfan, delivery', 'Only one neighbour told you? Then one angry uncle decides everything.'], ['You', 'And 25 neighbours means the whole city votes. Let me find the middle.', true]]);
+  S.tr = crowd(31, 160, .08, .09); S.te = crowd(131, 80, .08, .09); S.lock = false; S.feat = {sp:7, bu:250, tr:.4};
+  const ws = [0, .5, 1, 2], ks = [1, 3, 5, 7, 9, 13, 17, 25]; let best = null;
+  for (const a of ws) for (const b of ws) for (const c of ws){ if (!a && !b && !c) continue; const w = [a, b, c]; const a2 = loo(w, ks); a2.forEach((v, i) => { if (!best || v > best.v + 1e-9) best = {v, k:ks[i], w}; }); }
+  S.best = best;
+  $('ctl').innerHTML = `<h2>Tune your matchmaker</h2>
+    <div class="row"><label for="k" style="min-width:210px"><b>k (neighbours): <span id="kv"></span></b></label><input type="range" id="k" min="1" max="25" value="1" aria-label="Number of neighbours k"></div>
+    <div class="row"><label for="w0" style="min-width:210px">Spicy vs mild counts: <b id="w0v"></b></label><input type="range" id="w0" min="0" max="2" step=".5" value="1" aria-label="How much spice tolerance counts"></div>
+    <div class="row"><label for="w1" style="min-width:210px">Cheap vs pricey counts: <b id="w1v"></b></label><input type="range" id="w1" min="0" max="2" step=".5" value="1" aria-label="How much budget counts"></div>
+    <div class="row"><label for="w2" style="min-width:210px">Near vs far counts: <b id="w2v"></b></label><input type="range" id="w2" min="0" max="2" step=".5" value="1" aria-label="How much travel distance counts"></div>
+    <div class="meter"><div><b id="mLoo">-</b><span>correct on known customers</span></div><div><b id="mTe">?</b><span>correct on 80 new customers</span></div></div>
+    <p class="hint" id="feat" style="margin:0"></p>
+    <div class="row"><button class="btn" id="lock" type="button">Test on new customers</button></div>`;
+  ['k', 'w0', 'w1', 'w2'].forEach(i => $(i).oninput = draw2); $('lock').onclick = lock2; draw2();
+}
+function loo(w, ks){
+  const n = S.tr.length, ok = ks.map(() => 0);
+  for (let i = 0; i < n; i++){ const d = []; for (let j = 0; j < n; j++) if (j !== i) d.push([dist(S.tr[i], S.tr[j], w), j]); d.sort((a, b) => a[0] - b[0]);
+    ks.forEach((k, ki) => { const v = PL.map(() => 0); for (let t = 0; t < k; t++) v[S.tr[d[t][1]].fav]++; let b = S.tr[d[0][1]].fav, m = v[b]; v.forEach((x, p) => { if (x > m){ m = x; b = p; } }); if (b === S.tr[i].fav) ok[ki]++; }); }
+  return ok.map(x => x/n);
+}
+const curW = () => [+$('w0').value, +$('w1').value, +$('w2').value];
+function draw2(other){
+  const w = curW(), k = +$('k').value, all = Array.from({length:25}, (_, i) => i + 1);
+  $('kv').textContent = k; ['w0', 'w1', 'w2'].forEach(i => $(i + 'v').textContent = $(i).value);
+  if (w[0] + w[1] + w[2] === 0){ $('chart').innerHTML = '<rect width="720" height="420" fill="#fff"/><text x="360" y="210" text-anchor="middle" font-size="16">Give at least one clue some weight.</text>'; return; }
+  const ks = [1, 3, 5, 9, 13, 17, 21, 25, k]; const vals = loo(w, all.length > 0 ? [...new Set([...all])] : []);
+  const {g, X, Y} = axes('k, number of neighbours', 'Correct on known customers', 1, 25, .4, 1, v => Math.round(v), v => Math.round(v*100) + '%');
+  let s = g + `<polyline points="${all.map((kk, i) => X(kk) + ',' + Y(clamp(vals[i], .4, 1))).join(' ')}" fill="none" stroke="#0F5B3A" stroke-width="3"/>`;
+  s += `<circle cx="${X(k)}" cy="${Y(clamp(vals[k - 1], .4, 1))}" r="10" fill="#E8890C" stroke="#2B1B12" stroke-width="3"/><text x="${X(k)}" y="${Y(clamp(vals[k - 1], .4, 1)) - 16}" text-anchor="middle" font-size="13" font-weight="800">your k = ${k}</text>`;
+  if (S.lock) s += `<circle cx="${X(S.best.k)}" cy="${Y(clamp(S.bestCurve[S.best.k - 1], .4, 1))}" r="11" fill="none" stroke="#C62828" stroke-width="4"/><text x="${X(S.best.k)}" y="${Y(clamp(S.bestCurve[S.best.k - 1], .4, 1)) + 28}" text-anchor="middle" font-size="13" font-weight="800" fill="#C62828">AI's pick: k = ${S.best.k}</text>`;
+  $('chart').setAttribute('aria-label', `Line chart of accuracy by k. At k = ${k} accuracy on known customers is ${Math.round(vals[k-1]*100)} percent.`);
+  $('chart').innerHTML = s; $('mLoo').textContent = Math.round(vals[k - 1]*100) + '%';
+  const f = S.feat, ans = kk => PL[knn(S.tr, f, kk, w).pick].n;
+  $('feat').textContent = `Featured customer Imran (spice 7, ${INR(250)}, travels a middling distance) is told: k = 1 → ${ans(1)}; k = ${k} → ${ans(k)}; k = 25 → ${ans(25)}.`;
+  S.vals = vals;
+}
+function lock2(){
+  const w = curW(), k = +$('k').value;
+  if (w[0] + w[1] + w[2] === 0) return;
+  S.lock = true; ['k', 'w0', 'w1', 'w2', 'lock'].forEach(i => $(i).disabled = true); sfx('click');
+  const you = acc(S.tr, S.te, k, w), ai = acc(S.tr, S.te, S.best.k, S.best.w);
+  S.bestCurve = loo(S.best.w, Array.from({length:25}, (_, i) => i + 1)); $('mTe').textContent = Math.round(you*100) + '%'; draw2();
+  const pts = Math.round(clamp(100 - (ai - you)*500, 0, 100)), wn = ['spice', 'budget', 'travel'];
+  finish(pts >= 80 ? 'Well-tuned!' : 'Needs more tuning', pts >= 60,
+    [[Math.round(you*100) + '%', 'your settings, new customers'], [Math.round(ai*100) + '%', 'the AI\u2019s best settings'], [`k = ${S.best.k}`, 'AI weights: ' + S.best.w.map((v, i) => wn[i] + ' ' + v).join(', ')]],
+    'k is a trade-off. Very small k listens to one odd neighbour and is jumpy; very large k lets far-away customers vote and blurs real differences. The distance rule matters just as much: if a clue is noise (here, how far people will travel), giving it equal weight drags the neighbours the wrong way. Scale and weight your clues, and test on customers the model has not seen.', pts);
+}
+
+/* ---------- Round 3: collaborative filtering ---------- */
+const NAMES = ['Asha', 'Imran', 'Zoya', 'Ravi', 'Meena', 'Farhan', 'Lakshmi', 'Kabir', 'Nisha'];
+const RES = ['Gully Handi', 'Royal Zafran', 'Nawab\u2019s Plate', 'Old City Dum', 'Dum Pot House', 'Tourist Express'];
+const TYPE = [0, 1, 0, 1, 0, 1, 0, 1, 1], BASE = [[5, 5, 2, 2, 4, 2], [2, 3, 5, 5, 4, 2]];
+function mean(a){ return a.reduce((x, y) => x + y, 0)/a.length; }
+function pearson(M, u, v){
+  const co = []; for (let i = 0; i < 6; i++) if (M[u][i] != null && M[v][i] != null) co.push(i);
+  if (co.length < 2) return 0;
+  const a = co.map(i => M[u][i]), b = co.map(i => M[v][i]), ma = mean(a), mb = mean(b);
+  let n = 0, da = 0, db = 0; co.forEach((_, j) => { n += (a[j] - ma)*(b[j] - mb); da += (a[j] - ma)**2; db += (b[j] - mb)**2; });
+  return da && db ? n/Math.sqrt(da*db) : 0;
+}
+function predict(M, u, i){
+  const rated = M[u].filter(x => x != null), mu = mean(rated);
+  const c = []; M.forEach((row, v) => { if (v !== u && row[i] != null){ const s = pearson(M, u, v); if (s > 0) c.push([s, v]); } });
+  c.sort((a, b) => b[0] - a[0]); const top = c.slice(0, 3);
+  if (!top.length){ const col = M.map(r => r[i]).filter(x => x != null); return col.length ? mean(col) : mu; }
+  let n = 0, d = 0; top.forEach(([s, v]) => { const mv = mean(M[v].filter(x => x != null)); n += s*(M[v][i] - mv); d += s; });
+  return clamp(mu + n/d, 1, 5);
+}
+function r3(){
+  photo('heroImg', 'heroCredit', PH.hitec);
+  $('heroKick').textContent = 'Round 3 · Collaborative filtering'; $('heroTitle').textContent = 'The ratings grid';
+  $('tTag').textContent = 'Mission 3'; $('tTitle').textContent = 'People who liked this also liked';
+  $('tText').textContent = 'Nine customers rated six places from 1 to 5, but most have not tried most places (blank cells). Five cells are marked "?". Guess each rating by finding customers who rated the same places the way this customer did. Tap a name to see who is similar.';
+  phone([['App manager', 'Nobody has rated everything. Nobody ever will. Fill the grid anyway.'], ['Sana, HITEC City', 'Asha and Zoya always pick the same thing. Same biryani soul.'], ['Irfan, delivery', 'Whoever rated Tourist Express five stars, please call me.']]);
+  for (let seed = 1;; seed++){
+    const r = rng(900 + seed), full = NAMES.map((_, u) => BASE[TYPE[u]].map(b => clamp(Math.round(b + gauss(r)*.55), 1, 5)));
+    const M = full.map(row => row.map(x => r() < .34 ? null : x));
+    const miss = []; M.forEach((row, u) => row.forEach((x, i) => { if (x == null) miss.push([u, i]); }));
+    miss.sort(() => r() - .5); const q = [];
+    for (const [u, i] of miss){ if (q.length < 5 && !q.some(z => z[0] === u) && M[u].filter(x => x != null).length >= 3) q.push([u, i]); }
+    if (q.length < 5) continue;
+    const mask = M.map(row => [...row]); q.forEach(([u, i]) => mask[u][i] = null);
+    const alg = q.map(([u, i]) => predict(mask, u, i)), mae = mean(q.map(([u, i], j) => Math.abs(alg[j] - full[u][i])));
+    const col = i => { const c = mask.map(rw => rw[i]).filter(x => x != null); return mean(c); };
+    const naive = mean(q.map(([u, i]) => Math.abs(col(i) - full[u][i])));
+    if (mae <= .8 && naive > mae + .3){ S.full = full; S.M = mask; S.q = q; S.alg = alg; S.mae = mae; S.naive = naive; break; }
+  }
+  S.guess = {}; S.lock = false; S.who = 0;
+  $('ctl').innerHTML = `<h2>Fill the five "?" cells</h2>
+    <div class="row"><label for="who">Show who is similar to </label><select id="who">${NAMES.map((n, i) => `<option value="${i}">${n}</option>`).join('')}</select></div>
+    ${S.q.map(([u, i], j) => `<div class="row"><label for="g${j}" style="min-width:250px">${j+1}. Would <b>${NAMES[u]}</b> rate <b>${RES[i]}</b>?</label><select id="g${j}"><option value="">Pick 1 to 5</option>${[1, 2, 3, 4, 5].map(v => `<option>${v}</option>`).join('')}</select></div>`).join('')}
+    <div class="row"><button class="btn" id="lock" type="button" disabled>Lock in my ratings</button></div>`;
+  $('who').onchange = () => { S.who = +$('who').value; draw3(); };
+  S.q.forEach((_, j) => $('g' + j).onchange = () => { S.guess[j] = +$('g' + j).value; if (!$('g' + j).value) delete S.guess[j]; $('lock').disabled = Object.keys(S.guess).length < 5; sfx('click'); });
+  $('lock').onclick = lock3; draw3();
+}
+function draw3(){
+  const CW = 80, CH = 33, X0 = 150, Y0 = 62, M = S.M;
+  let s = `<rect width="720" height="420" fill="#fff"/>`;
+  RES.forEach((n, i) => s += `<text x="${X0 + i*CW + CW/2}" y="${Y0 - 30}" text-anchor="middle" font-size="11" font-weight="700" fill="#2B1B12">${n.split(' ').map((w, k, a) => k === a.length - 1 ? '' : w).join(' ')}</text><text x="${X0 + i*CW + CW/2}" y="${Y0 - 17}" text-anchor="middle" font-size="11" font-weight="700" fill="#2B1B12">${n.split(' ').slice(-1)}</text>`);
+  const heat = v => ['#fff', '#F8D2CC', '#FBE3C1', '#FFF4B8', '#D7EBC1', '#9FD39A'][v];
+  NAMES.forEach((nm, u) => {
+    const y = Y0 + u*CH, sel = u === S.who;
+    s += `<text x="${X0 - 10}" y="${y + CH/2 + 4}" text-anchor="end" font-size="13" font-weight="${sel ? 800 : 600}" fill="${sel ? '#0F5B3A' : '#2B1B12'}">${nm}</text>`;
+    RES.forEach((_, i) => {
+      const qj = S.q.findIndex(z => z[0] === u && z[1] === i), x = X0 + i*CW, v = M[u][i];
+      let fill = '#fff', txt = '', col = '#2B1B12', stroke = '#E4CC8E', sw = 1;
+      if (v != null){ fill = heat(v); txt = v; }
+      else if (qj >= 0){ stroke = '#E8890C'; sw = 3; txt = S.lock ? `${S.alg[qj].toFixed(1)}` : (S.guess[qj] || '?'); fill = S.lock ? '#E3F1E8' : '#FFF4DE'; col = '#0F5B3A'; }
+      s += `<rect x="${x}" y="${y}" width="${CW - 3}" height="${CH - 3}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/><text x="${x + CW/2 - 1}" y="${y + CH/2 + 3}" text-anchor="middle" font-size="${qj >= 0 && v == null ? 15 : 14}" font-weight="700" fill="${col}">${txt}</text>`;
+      if (S.lock && qj >= 0 && v == null) s += `<text x="${x + CW - 8}" y="${y + 11}" text-anchor="end" font-size="9" fill="#C62828">true ${S.full[u][i]}</text>`;
+    });
+    const sim = u === S.who ? null : pearson(M, S.who, u), bx = X0 + 6*CW + 14;
+    if (sim == null) s += `<text x="${bx}" y="${y + CH/2 + 4}" font-size="11" fill="#6B5444">(selected)</text>`;
+    else s += `<rect x="${bx}" y="${y + 7}" width="${Math.max(2, Math.abs(sim)*60)}" height="14" rx="3" fill="${sim >= 0 ? '#0F5B3A' : '#C62828'}"/><text x="${bx + Math.max(2, Math.abs(sim)*60) + 5}" y="${y + CH/2 + 4}" font-size="11" fill="#2B1B12">${sim.toFixed(2)}</text>`;
+  });
+  s += `<text x="${X0 + 6*CW + 14}" y="${Y0 - 17}" font-size="11" font-weight="700">taste match with ${NAMES[S.who]}</text>`;
+  s += `<text x="14" y="${Y0 + 9*CH + 26}" font-size="12" fill="#6B5444">Blank = not tried. Orange outline = to guess${S.lock ? '; green = the AI\u2019s prediction, red = the real rating' : ''}. Match bars: 1 = same taste, negative = opposite.</text>`;
+  $('chart').setAttribute('aria-label', 'Ratings grid of nine customers and six restaurants; five cells are to be predicted.');
+  $('chart').innerHTML = s;
+}
+function lock3(){
+  S.lock = true; $('lock').disabled = true; S.q.forEach((_, j) => $('g' + j).disabled = true); $('who').disabled = false; sfx('click'); draw3();
+  const you = mean(S.q.map(([u, i], j) => Math.abs(S.guess[j] - S.full[u][i])));
+  // best new place for Asha (customer 0)
+  const un = RES.map((_, i) => i).filter(i => S.M[0][i] == null || S.q.some(z => z[0] === 0 && z[1] === i)); const sc = un.map(i => [predict(S.M, 0, i), i]).sort((a, b) => b[0] - a[0]);
+  const pts = Math.round(clamp(100 - you*40, 0, 100));
+  finish(you <= .8 ? 'The grid is full!' : 'Some cells off', you <= 1.2,
+    [[you.toFixed(2), 'your average miss (stars)'], [S.mae.toFixed(2), 'the AI\u2019s average miss'], [S.naive.toFixed(2), 'just using each place\u2019s average'], [RES[sc[0][1]], 'top new pick for Asha']],
+    'Collaborative filtering recommends without knowing anything about the food. It looks for customers whose past ratings agree with yours, then borrows what they said about places you have not tried: "people who liked this also liked". It is better than a plain average, but struggles with brand-new customers who have rated nothing yet (the cold-start problem).', pts);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+photo('startImg', 'startCredit', PH.charminar); photo('endImg', 'endCredit', PH.golconda);
+soundButton('btnSound'); newGame(); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>
