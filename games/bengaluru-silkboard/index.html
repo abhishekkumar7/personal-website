@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beat Silk Board · AI Yatra: Bengaluru</title>
+<meta name="description" content="AI Yatra, Bengaluru: learn clustering (k-means, choosing k, DBSCAN) by placing shuttle stops for tech-park employees.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/yatra.css">
+<style>
+/* Bengaluru theme: filter-coffee brown, signal red / amber / green, road-map chart */
+:root{--paper:#FBF4EA;--paper2:#F3E6D2;--line:#DCC7A8;--maroon:#4B2A18;--saffron:#F5A300;--acc-dark:#A86F00;--teal:#1E8E3E;--red:#D93025}
+.topbar{border-bottom:5px solid #F5A300}
+.topbar .logo::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#D93025;box-shadow:16px 0 0 #F5A300,32px 0 0 #1E8E3E;margin-right:48px;vertical-align:middle}
+.hero::after{background:linear-gradient(180deg,rgba(20,10,5,.05) 30%,rgba(35,18,8,.8))}
+.board{background:#EFE7D8;border-color:#CDB896}
+.board svg{touch-action:pan-y}
+.ticket{border-color:#4B2A18}
+.ticket .tag::before{content:"\25CF ";color:#D93025}
+.stamp{border-color:#D93025;color:#D93025}
+select{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-weight:600;max-width:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+[data-stop]{cursor:grab}
+[data-stop]:focus-visible{outline:none}
+[data-stop]:focus-visible circle.ring{stroke:#1E8E3E;stroke-width:4}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../../#games">AI Yatra · Bengaluru</a>
+  <span class="stat">Round <b id="hRound">1/3</b></span>
+  <span class="stat">Productivity saved <b id="hWallet">₹0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+<div class="hero"><img id="heroImg" alt=""><div class="credit" id="heroCredit"></div><div class="cap"><div class="kick" id="heroKick"></div><h1 id="heroTitle"></h1></div></div>
+
+<main class="wrap">
+  <section class="board" aria-label="Chart"><svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Map of employee homes and shuttle stops"></svg></section>
+  <aside class="side">
+    <div class="ticket"><div class="tag" id="tTag"></div><h3 id="tTitle"></h3><p id="tText" style="margin:0"></p></div>
+    <div class="phone" aria-label="Phone messages"><div class="ph-top"><span>08:52</span><span>Campus Shuttle Group</span></div><div id="msgs"></div></div>
+  </aside>
+  <section class="panel" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <div class="photo"><img id="startImg" alt=""><span class="credit" id="startCredit"></span></div>
+    <span class="hint" style="font-weight:800;letter-spacing:.12em">AI YATRA · STOP 3 OF 6</span>
+    <h1>Beat Silk Board</h1>
+    <p>Bengaluru: perfect weather, perfect filter coffee, and a perfectly stuck commute. "10 minutes away" means one hour in traffic. You run transport for a tech park, and you can put shuttle stops wherever you like. Group the employees so nobody suffers. That is clustering: finding natural groups when nobody told you the groups.</p>
+    <div class="steps"><div class="step"><span>1</span>Drop the stops (k-means)</div><div class="step"><span>2</span>How many stops?</div><div class="step"><span>3</span>Jams along roads (DBSCAN)</div></div>
+    <div class="row"><button class="btn" id="btnStart" type="button">Swalpa adjust maadi!</button></div>
+    <p class="hint">All people, companies and chats are made up. Photos: Wikimedia Commons, credited on each image.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <span class="stamp" id="rStamp">PASSED</span>
+    <h2 id="rTitle"></h2>
+    <div class="meter" id="rMeter"></div>
+    <div class="lesson"><b>What you just learned: </b><span id="rLesson"></span></div>
+    <div class="row"><button class="btn" id="btnNext" type="button">Next round</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+    <div class="photo"><img id="endImg" alt=""><span class="credit" id="endCredit"></span></div>
+    <span class="stamp">BENGALURU ✓</span>
+    <h1 id="eTitle"></h1>
+    <p id="eText"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="btn" id="btnAgain" type="button">Play again</button><a class="btn ghost" style="text-decoration:none" href="../../#games">Back to the games</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, show, hide, say, sfx, soundButton, rng, gauss, clamp} = Arcade;
+const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const PH = {
+  traffic:{file:'TRAFFIC VIEW IN BANGALORE.jpg', by:'Divya Chinnasamy', lic:'CC0', alt:'Heavy traffic on a Bengaluru road'},
+  soudha:{file:'Vidhana Soudha LE.jpg', by:'DeepanjanGhosh', lic:'CC BY-SA 4.0', alt:'Vidhana Soudha in Bengaluru'},
+  sky:{file:'Bangalore skyline (7121517855).jpg', by:'Saad Faruque', lic:'CC BY-SA 2.0', alt:'The Bengaluru skyline'},
+  metro:{file:'Bangalore metro Thalaghattapura.jpg', by:'Shyamal', lic:'CC BY-SA 4.0', alt:'An elevated metro line over a Bengaluru road'},
+  coffee:{file:'Coffee filter of Bangalore.jpg', by:'Thamizhpparithi Maari', lic:'CC BY-SA 4.0', alt:'A South Indian filter coffee set'}
+};
+const src = p => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(p.file) + '?width=1280';
+const credit = p => `Photo: ${p.by}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}" target="_blank" rel="noopener">${p.lic}</a>, Wikimedia Commons`;
+function photo(i, c, p){ $(i).src = src(p); $(i).alt = p.alt; $(c).innerHTML = credit(p); }
+
+/* ---------- map: 170 x 100 units, drawn at 4 px per unit ---------- */
+const MW = 170, MH = 100, SC = 4, OX = 20, OY = 10;
+const mx = v => OX + v*SC, my = v => OY + v*SC;
+const COL = ['#D93025', '#1E7BD6', '#2E9E4B', '#8E44AD', '#E67E22', '#0E9AA7', '#B8860B', '#C2185B', '#5D6D7E', '#6D4C41'];
+const base = () => {
+  let s = `<rect width="720" height="420" fill="#EFE7D8"/><rect x="${OX}" y="${OY}" width="${MW*SC}" height="${MH*SC}" fill="#F7F1E4" stroke="#CDB896" stroke-width="2"/>`;
+  // faint road network
+  [[0,30,170,38],[0,72,170,64],[45,0,52,100],[110,0,102,100],[0,10,170,12]].forEach(([a,b,c,d]) => s += `<line x1="${mx(a)}" y1="${my(b)}" x2="${mx(c)}" y2="${my(d)}" stroke="#fff" stroke-width="9"/><line x1="${mx(a)}" y1="${my(b)}" x2="${mx(c)}" y2="${my(d)}" stroke="#E4D6BC" stroke-width="1.5" stroke-dasharray="8 8"/>`);
+  s += `<text x="${mx(166)}" y="${my(97)}" text-anchor="end" font-size="11" fill="#A99572">1 square = 10 units · about 9 minutes in traffic</text>`;
+  return s;
+};
+const d2 = (a, b) => (a.x - b.x)**2 + (a.y - b.y)**2;
+const near = (p, C) => { let bi = 0, bd = 1e9; C.forEach((c, i) => { const d = d2(p, c); if (d < bd){ bd = d; bi = i; } }); return [bi, Math.sqrt(bd)]; };
+const MIN = 0.9; // minutes of traffic per map unit
+const avgMin = (P, C) => P.reduce((s, p) => s + near(p, C)[1], 0)/P.length*MIN;
+const maxMin = (P, C) => Math.max(...P.map(p => near(p, C)[1]))*MIN;
+const blob = (r, cx, cy, sx, sy, n) => Array.from({length:n}, () => ({x:clamp(cx + gauss(r)*sx, 1, MW - 1), y:clamp(cy + gauss(r)*sy, 1, MH - 1)}));
+
+/* ---------- k-means ---------- */
+function lloyd(P, C, maxIt = 30){
+  C = C.map(c => ({...c})); const hist = [C.map(c => ({...c}))];
+  for (let it = 0; it < maxIt; it++){
+    const sum = C.map(() => ({x:0, y:0, n:0}));
+    P.forEach(p => { const k = near(p, C)[0]; sum[k].x += p.x; sum[k].y += p.y; sum[k].n++; });
+    let moved = 0;
+    C = C.map((c, i) => sum[i].n ? {x:sum[i].x/sum[i].n, y:sum[i].y/sum[i].n} : c);
+    C.forEach((c, i) => moved += Math.abs(c.x - hist[hist.length - 1][i].x) + Math.abs(c.y - hist[hist.length - 1][i].y));
+    hist.push(C.map(c => ({...c}))); if (moved < .01) break;
+  }
+  return hist;
+}
+function bestKmeans(P, k, seed, tries = 20){
+  const r = rng(seed); let best = null;
+  for (let t = 0; t < tries; t++){ // k-means++ start
+    const C = [{...P[Math.floor(r()*P.length)]}];
+    while (C.length < k){ const w = P.map(p => near(p, C)[1]**2), tot = w.reduce((a, b) => a + b, 0); let x = r()*tot, i = 0; while (x > w[i] && i < P.length - 1){ x -= w[i]; i++; } C.push({...P[i]}); }
+    const h = lloyd(P, C), f = h[h.length - 1], a = avgMin(P, f);
+    if (!best || a < best.a) best = {C:f, a};
+  }
+  return best;
+}
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {round:0, wallet:0, log:[]}; $('hWallet').textContent = INR(0); start(); }
+function money(d){ S.wallet += d; $('hWallet').textContent = INR(S.wallet); }
+function phone(list){ $('msgs').innerHTML = list.map(([w, t, me]) => `<div class="msg${me ? ' me' : ''}"><b>${w}</b>${t}</div>`).join(''); }
+function start(){ $('hRound').textContent = `${S.round+1}/3`; [r1, r2, r3][S.round](); }
+function finish(title, pass, meter, lesson, pts){
+  money(pts*200);
+  $('rTitle').textContent = title; $('rStamp').textContent = pass ? 'PASSED' : 'TRY HARDER'; $('rStamp').style.color = $('rStamp').style.borderColor = pass ? 'var(--green)' : 'var(--red)';
+  $('rMeter').innerHTML = meter.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('') + `<div><b>+${pts}</b><span>points</span></div>`;
+  $('rLesson').textContent = lesson; $('btnNext').textContent = S.round === 2 ? 'Finish the day' : 'Next round';
+  S.log.push({t:['Drop the stops', 'How many stops?', 'Jams along roads'][S.round], pts});
+  sfx(pass ? 'good' : 'bad'); show('ovResult'); say(title + '. ' + lesson);
+}
+function next(){ hide('ovResult'); if (S.round === 2) return end(); S.round++; start(); }
+function end(){
+  const tot = S.log.reduce((s, l) => s + l.pts, 0);
+  $('eTitle').textContent = tot >= 250 ? 'Chief Commute Officer!' : tot >= 170 ? 'Silk Board survivor' : tot >= 100 ? 'Reached by lunch' : 'Still stuck at the signal';
+  $('eText').textContent = `You scored ${tot} of 300 and saved ${INR(S.wallet)} of productivity. Clustering finds natural groups without labels. You used k-means (round groups around centres), the elbow rule for choosing k, and DBSCAN (groups of any shape, plus noise). Go and have a filter coffee, you earned it.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span>${l.t}</span><b>+${l.pts}</b></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- Round 1: drop k stops, k-means ---------- */
+function svgPoint(ev){ const sv = $('chart'), r = sv.getBoundingClientRect(); return {x:((ev.clientX - r.left)/r.width*720 - OX)/SC, y:((ev.clientY - r.top)/r.height*420 - OY)/SC}; }
+function r1(){
+  photo('heroImg', 'heroCredit', PH.soudha);
+  $('heroKick').textContent = 'Round 1 · k-means'; $('heroTitle').textContent = 'Four stops, 120 employees';
+  $('tTag').textContent = 'Mission 1'; $('tTitle').textContent = 'Drop the stops';
+  $('tText').textContent = 'Every dot is an employee\u2019s home. Place 4 shuttle stops where they cut the average trip to the nearest stop. Tap the map to move the selected stop, or drag it, or use arrow keys. Then let k-means polish your placement.';
+  phone([['Priya, HR', 'Please give a stop near Whitefield. Half my team lives there. The other half says they live "near" it.'], ['Cab driver Manjunath', 'Sir, 10 minutes away only. (1 hour in traffic.)'], ['Startup founder Kiran', 'Cafe table discussion: we raised funding. Shuttle stop discussion: where is the nearest cafe?']]);
+  const r = rng(11);
+  S.P = [...blob(r, 30, 28, 9, 8, 30), ...blob(r, 125, 24, 11, 8, 28), ...blob(r, 98, 72, 8, 11, 34), ...blob(r, 38, 78, 10, 8, 28)];
+  S.C = [{x:20,y:20},{x:150,y:20},{x:20,y:80},{x:150,y:80}]; S.sel = 0; S.best = bestKmeans(S.P, 4, 5); S.lock = false; S.hist = null; S.drag = -1;
+  $('ctl').innerHTML = `<h2>Your 4 shuttle stops</h2>
+    <div class="chips" role="group" aria-label="Choose a stop to move">${S.C.map((c, i) => `<button class="chipbtn" type="button" data-sel="${i}" aria-pressed="${i === 0}"><span style="color:${COL[i]}">&#9632;</span> Stop ${i+1}</button>`).join('')}</div>
+    <div class="meter"><div><b id="mAvg">-</b><span>average trip to your stop</span></div><div><b id="mMax">-</b><span>worst-off employee</span></div><div><b id="mIt">-</b><span>k-means step</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Lock in my stops</button><span class="hint">Colour = the stop each person walks to. Arrow keys nudge the selected stop.</span></div>`;
+  document.querySelectorAll('[data-sel]').forEach(b => b.onclick = () => selStop(+b.dataset.sel));
+  $('lock').onclick = lock1;
+  const sv = $('chart');
+  sv.onpointerdown = e => { if (S.lock) return; const p = svgPoint(e), g = e.target.closest('[data-stop]'); if (g){ selStop(+g.dataset.stop, true); S.drag = S.sel; } else if (p.x >= 0 && p.x <= MW && p.y >= 0 && p.y <= MH){ S.C[S.sel] = {x:p.x, y:p.y}; draw1(); } };
+  sv.onpointermove = e => { if (S.drag < 0 || S.lock) return; const p = svgPoint(e); S.C[S.drag] = {x:clamp(p.x, 0, MW), y:clamp(p.y, 0, MH)}; draw1(); };
+  sv.onpointerup = sv.onpointerleave = () => { S.drag = -1; };
+  sv.onkeydown = e => { const g = e.target.closest('[data-stop]'); if (!g || S.lock) return; const i = +g.dataset.stop, d = {ArrowLeft:[-3,0], ArrowRight:[3,0], ArrowUp:[0,-3], ArrowDown:[0,3]}[e.key]; if (!d) return; e.preventDefault(); S.sel = i; S.C[i] = {x:clamp(S.C[i].x + d[0], 0, MW), y:clamp(S.C[i].y + d[1], 0, MH)}; draw1(i); };
+  draw1();
+}
+function selStop(i, keep){ S.sel = i; document.querySelectorAll('[data-sel]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sel === i)); if (!keep) draw1(); }
+function draw1(focus, ghost){
+  const C = S.C; let s = base();
+  S.P.forEach(p => { const k = near(p, C)[0]; s += `<circle cx="${mx(p.x)}" cy="${my(p.y)}" r="3.6" fill="${COL[k]}" opacity=".85" stroke="#fff" stroke-width=".8"/>`; });
+  if (ghost) ghost.forEach((c, i) => s += `<rect x="${mx(c.x) - 8}" y="${my(c.y) - 8}" width="16" height="16" fill="none" stroke="#1E8E3E" stroke-width="3" stroke-dasharray="4 3" transform="rotate(45 ${mx(c.x)} ${my(c.y)})"/>`);
+  C.forEach((c, i) => s += `<g data-stop="${i}" tabindex="${S.lock ? -1 : 0}" role="button" aria-label="Stop ${i+1} at ${Math.round(c.x)}, ${Math.round(c.y)}. Arrow keys move it."><circle class="ring" cx="${mx(c.x)}" cy="${my(c.y)}" r="${i === S.sel && !S.lock ? 15 : 13}" fill="#fff" stroke="${COL[i]}" stroke-width="${i === S.sel && !S.lock ? 5 : 3}"/><text x="${mx(c.x)}" y="${my(c.y) + 5}" text-anchor="middle" font-size="14" font-weight="800" fill="#2B1B12">${i+1}</text></g>`);
+  $('chart').innerHTML = s;
+  $('mAvg').textContent = avgMin(S.P, C).toFixed(1) + ' min'; $('mMax').textContent = Math.round(maxMin(S.P, C)) + ' min';
+  if (focus !== undefined){ const g = document.querySelector(`[data-stop="${focus}"]`); if (g) g.focus(); }
+}
+function lock1(){
+  S.lock = true; $('lock').disabled = true; sfx('click');
+  const mine = S.C.map(c => ({...c})), you = avgMin(S.P, mine), best = S.best.a;
+  S.hist = lloyd(S.P, mine); let i = 0;
+  const step = () => {
+    S.C = S.hist[i]; draw1(undefined, i === S.hist.length - 1 ? S.best.C : null); $('mIt').textContent = i + ' of ' + (S.hist.length - 1);
+    if (i < S.hist.length - 1){ i++; sfx('step'); setTimeout(step, Arcade.reduce ? 0 : 650); }
+    else done();
+  };
+  const done = () => {
+    const km = avgMin(S.P, S.C), pts = Math.round(clamp(100 - (you - best)/best*220, 0, 100));
+    setTimeout(() => finish(pts >= 80 ? 'Smooth ride!' : 'Stuck near Silk Board', pts >= 60,
+      [[you.toFixed(1) + ' min', 'your stops'], [km.toFixed(1) + ' min', 'after k-means moved them'], [best.toFixed(1) + ' min', 'best of 20 smart starts']],
+      'k-means repeats two steps: (1) every person joins the nearest centre, (2) every centre moves to the middle of its people. The centres keep shifting until nothing changes. It always settles, but a poor starting spot can settle in a worse place, so the computer tries many starts (the green dashed diamonds) and keeps the best.', pts), Arcade.reduce ? 0 : 900);
+  };
+  step();
+}
+
+/* ---------- Round 2: choosing k ---------- */
+const STOPCOST = 2000, MINVAL = 3.2;
+function r2(){
+  photo('heroImg', 'heroCredit', PH.sky);
+  $('heroKick').textContent = 'Round 2 · Choosing k'; $('heroTitle').textContent = 'How many stops can we afford?';
+  $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'The elbow';
+  $('tText').textContent = `A new campus, 200 employees. More stops mean shorter trips but each stop costs ${INR(STOPCOST)} a day (bus, marshal, chai). An employee-minute of travel is worth ${INR(MINVAL)}. Read the curve, pick k, and watch for the elbow where extra stops stop helping.`;
+  phone([['CFO Ramesh', 'Every stop costs money. Every minute in traffic costs more money. Please find the sweet spot, I have a funding call.'], ['Priya, HR', 'Eight stops would make everyone happy!'], ['You', 'Happy, but is it worth it? Let me check the curve.', true]]);
+  const r = rng(29), cs = [[25,22],[75,18],[130,25],[40,70],[95,66],[142,76]];
+  S.P = cs.flatMap(([x, y], i) => blob(r, x, y, 7, 7, 33));
+  S.curve = Array.from({length:10}, (_, i) => bestKmeans(S.P, i + 1, 40 + i, 10).a);
+  S.total = S.curve.map((a, i) => (i + 1)*STOPCOST + a*S.P.length*MINVAL);
+  S.bestK = S.total.indexOf(Math.min(...S.total)) + 1; S.lock = false;
+  $('ctl').innerHTML = `<h2>Pick k</h2>
+    <div class="row"><label for="k" style="min-width:90px"><b>Stops: <span id="kv">4</span></b></label><input type="range" id="k" min="1" max="10" step="1" value="4" aria-label="Number of stops"></div>
+    <div class="meter"><div><b id="mAvg">-</b><span>average trip at this k</span></div><div><b id="mCost">-</b><span>stops cost per day</span></div><div><b id="mGain">-</b><span>minutes gained by the last stop</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Lock in k</button><span class="hint">Total daily cost = stops + (employees &times; minutes &times; ${INR(MINVAL)}). The chart shows only the minutes until you lock in.</span></div>`;
+  $('k').oninput = draw2; $('lock').onclick = lock2; draw2();
+}
+function draw2(){
+  const k = +$('k').value, a = S.curve, W = 640, H = 300, X = i => 60 + (i - 1)/9*W*.9, Y = v => 340 - (v - 0)/(Math.max(...a)*1.1)*H;
+  let s = `<rect width="720" height="420" fill="#F7F1E4"/>`;
+  for (let i = 0; i <= 4; i++){ const v = Math.max(...a)*1.1*i/4; s += `<line x1="60" y1="${Y(v)}" x2="660" y2="${Y(v)}" stroke="#E4D6BC"/><text x="52" y="${Y(v) + 4}" text-anchor="end" font-size="13" fill="#6B5444">${Math.round(v)}</text>`; }
+  for (let i = 1; i <= 10; i++) s += `<text x="${X(i)}" y="364" text-anchor="middle" font-size="13" fill="#6B5444">${i}</text>`;
+  s += `<text x="360" y="392" text-anchor="middle" font-size="14" font-weight="700">Number of stops (k)</text><text x="16" y="190" transform="rotate(-90 16 190)" text-anchor="middle" font-size="14" font-weight="700">Average trip (minutes)</text>`;
+  s += `<polyline points="${a.map((v, i) => X(i + 1) + ',' + Y(v)).join(' ')}" fill="none" stroke="#4B2A18" stroke-width="3"/>`;
+  if (S.lock){ const t = S.total, mx2 = Math.max(...t), mn = Math.min(...t), TY = v => 340 - (v - mn*.8)/(mx2 - mn*.8)*H*.8; s += `<polyline points="${t.map((v, i) => X(i + 1) + ',' + TY(v)).join(' ')}" fill="none" stroke="#D93025" stroke-width="3" stroke-dasharray="8 5"/><text x="${X(8)}" y="${TY(t[7]) - 12}" font-size="13" font-weight="800" fill="#D93025">total daily cost</text><circle cx="${X(S.bestK)}" cy="${TY(t[S.bestK - 1])}" r="11" fill="none" stroke="#1E8E3E" stroke-width="4"/><text x="${X(S.bestK)}" y="${TY(t[S.bestK - 1]) + 30}" text-anchor="middle" font-size="13" font-weight="800" fill="#1E8E3E">cheapest: ${S.bestK} stops</text>`; }
+  a.forEach((v, i) => s += `<circle cx="${X(i + 1)}" cy="${Y(v)}" r="${i + 1 === k ? 10 : 6}" fill="${i + 1 === k ? '#F5A300' : '#fff'}" stroke="#4B2A18" stroke-width="3"/>`);
+  $('chart').setAttribute('aria-label', `Elbow chart. At ${k} stops the average trip is ${a[k-1].toFixed(1)} minutes.`);
+  $('chart').innerHTML = s;
+  $('kv').textContent = k; $('mAvg').textContent = a[k - 1].toFixed(1) + ' min'; $('mCost').textContent = INR(k*STOPCOST);
+  $('mGain').textContent = k === 1 ? '-' : (a[k - 2] - a[k - 1]).toFixed(1) + ' min';
+}
+function lock2(){
+  S.lock = true; $('k').disabled = $('lock').disabled = true; sfx('click');
+  const k = +$('k').value; draw2();
+  const you = S.total[k - 1], best = S.total[S.bestK - 1], pts = Math.round(clamp(100 - (you - best)/best*500, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'The CFO smiles' : 'The CFO frowns', pts >= 60,
+    [[k + ' stops', 'your choice'], [S.bestK + ' stops', 'cheapest overall'], [INR(you - best), 'extra cost per day']],
+    'Fewer stops mean long trips; more stops mean big bills. The "elbow" is where the curve stops dropping steeply and starts to flatten: extra clusters then buy very little. Compare the minutes saved by one more stop with what that stop costs. There is no single right k from the data alone; the business cost decides.', pts), 1000);
+}
+
+/* ---------- Round 3: DBSCAN ---------- */
+function roadData(){
+  const r = rng(77), P = [];
+  const add = (x, y, c) => P.push({x:clamp(x, 0, MW), y:clamp(y, 0, MH), c});
+  for (let i = 0; i < 80; i++){ const t = i/79*1.3 + .1, a = Math.PI*t; add(25 + 55*Math.cos(a) + gauss(r)*1.5, 70 - 50*Math.sin(a) + gauss(r)*1.5, 0); } // ring-road arc
+  for (let i = 0; i < 70; i++){ const t = r(); add(95 + t*60 + gauss(r)*1.4, 15 + t*65 + gauss(r)*1.4, 1); } // a diagonal highway
+  for (let i = 0; i < 60; i++){ const t = r(); add(10 + t*80 + gauss(r)*1.3, 90 - t*8 + gauss(r)*1.3, 2); } // a flat road at the bottom
+  for (let i = 0; i < 45; i++) add(r()*MW, r()*MH, -1); // random stuck cars
+  return P;
+}
+function dbscan(P, eps, minPts){
+  const n = P.length, lab = new Array(n).fill(undefined), nb = i => { const o = []; for (let j = 0; j < n; j++) if (d2(P[i], P[j]) <= eps*eps) o.push(j); return o; };
+  let c = 0;
+  for (let i = 0; i < n; i++){
+    if (lab[i] !== undefined) continue;
+    const N = nb(i); if (N.length < minPts){ lab[i] = -1; continue; }
+    lab[i] = c; const q = [...N];
+    while (q.length){ const j = q.pop(); if (lab[j] === -1) lab[j] = c; if (lab[j] !== undefined) continue; lab[j] = c; const M = nb(j); if (M.length >= minPts) q.push(...M); }
+    c++;
+  }
+  return lab;
+}
+function rand(a, b){ let ag = 0, t = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++){ t++; if ((a[i] === a[j]) === (b[i] === b[j])) ag++; } return ag/t; }
+function r3(){
+  photo('heroImg', 'heroCredit', PH.metro);
+  $('heroKick').textContent = 'Round 3 · DBSCAN'; $('heroTitle').textContent = 'Jams run along roads';
+  $('tTag').textContent = 'Mission 3'; $('tTitle').textContent = 'Find the real hotspots';
+  $('tText').textContent = 'Each dot is a phone that has been stuck for 20 minutes. Real jams stretch along a road, in curves and lines, and some dots are just lone cars. k-means loves round blobs, so it cuts roads in pieces. DBSCAN grows a cluster wherever dots are packed. Set its two knobs.';
+  phone([['Traffic desk Meena', 'Three jam corridors this week: the ring road curve, the highway, the old road at the bottom. Rest is random.'], ['Cab driver Manjunath', 'Sir, today only I was stuck in all three. Same cab.'], ['You', 'Let me try the knobs: radius and minimum neighbours.', true]]);
+  S.P = roadData(); S.truth = S.P.map(p => p.c); S.lock = false;
+  const km = lloyd(S.P, [{x:30,y:30},{x:110,y:40},{x:50,y:85}]).pop(); S.km = S.P.map(p => near(p, km)[0]); S.kmC = km; S.kmRand = rand(S.km, S.truth);
+  let best = {r:0}; for (let e = 2; e <= 10; e += 1) for (let m = 3; m <= 9; m++){ const l = dbscan(S.P, e, m), v = rand(l, S.truth); if (v > best.r) best = {r:v, e, m, l}; }
+  S.best = best;
+  $('ctl').innerHTML = `<h2>DBSCAN knobs</h2>
+    <div class="row"><label for="eps" style="min-width:170px">Radius (eps): <b id="ev"></b></label><input type="range" id="eps" min="1" max="12" step="1" value="3" aria-label="Neighbour radius"></div>
+    <div class="row"><label for="mp" style="min-width:170px">Min. neighbours: <b id="mv"></b></label><input type="range" id="mp" min="2" max="12" step="1" value="3" aria-label="Minimum neighbours"></div>
+    <div class="meter"><div><b id="mClus">-</b><span>clusters found</span></div><div><b id="mNoise">-</b><span>dots called noise</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Lock in my settings</button><span class="hint">Aim: three long corridors found, lone cars left grey.</span></div>`;
+  ['eps', 'mp'].forEach(i => $(i).oninput = draw3); $('lock').onclick = lock3; draw3();
+}
+function panel(P, lab, ox, oy, sc, title, C){
+  let s = `<rect x="${ox}" y="${oy}" width="${MW*sc}" height="${MH*sc}" fill="#F7F1E4" stroke="#CDB896"/><text x="${ox + 4}" y="${oy - 6}" font-size="13" font-weight="800" fill="#4B2A18">${title}</text>`;
+  P.forEach((p, i) => { const l = lab[i]; s += `<circle cx="${ox + p.x*sc}" cy="${oy + p.y*sc}" r="${sc > 3 ? 3.6 : 2.4}" fill="${l < 0 ? '#9A9A9A' : COL[l % COL.length]}" opacity="${l < 0 ? .7 : .9}"/>`; });
+  if (C) C.forEach(c => s += `<path d="M${ox + c.x*sc - 6},${oy + c.y*sc} h12 M${ox + c.x*sc},${oy + c.y*sc - 6} v12" stroke="#000" stroke-width="3"/>`);
+  return s;
+}
+function draw3(){
+  const e = +$('eps').value, m = +$('mp').value; $('ev').textContent = e; $('mv').textContent = m;
+  S.cur = dbscan(S.P, e, m);
+  const nc = new Set(S.cur.filter(l => l >= 0)).size, nz = S.cur.filter(l => l < 0).length;
+  $('mClus').textContent = nc; $('mNoise').textContent = nz;
+  let s = `<rect width="720" height="420" fill="#EFE7D8"/>`;
+  if (!S.lock){ s += panel(S.P, S.cur, OX, OY, SC, `Your DBSCAN: radius ${e}, min ${m}`); s += `<circle cx="${mx(160)}" cy="${my(8)}" r="${e*SC}" fill="none" stroke="#2B1B12" stroke-dasharray="3 3"/><text x="${mx(160)}" y="${my(8) + e*SC + 14}" text-anchor="middle" font-size="11" fill="#6B5444">radius</text>`; }
+  else { const sc = 2; s += panel(S.P, S.cur, 14, 70, 2.0, 'Your DBSCAN', null).replace(/<\/?$/, ''); s += panel(S.P, S.km, 366, 70, 2.0, 'k-means with k = 3', S.kmC); s += `<text x="14" y="300" font-size="14" font-weight="800" fill="#1E8E3E">Match with the true jam corridors: you ${Math.round(S.you*100)}%, k-means ${Math.round(S.kmRand*100)}%, best DBSCAN ${Math.round(S.best.r*100)}%</text><text x="14" y="324" font-size="13" fill="#6B5444">k-means cuts the curved road in the middle; DBSCAN follows it. Grey dots are noise.</text>`; }
+  $('chart').setAttribute('aria-label', `Map with ${nc} clusters found and ${nz} noise points`);
+  $('chart').innerHTML = s;
+}
+function lock3(){
+  S.lock = true; $('eps').disabled = $('mp').disabled = $('lock').disabled = true; sfx('click');
+  S.you = rand(S.cur, S.truth); draw3();
+  const pts = Math.round(clamp((S.you - .6)/(S.best.r - .6)*100, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'Corridors cleared!' : 'Still a jam', pts >= 60,
+    [[Math.round(S.you*100) + '%', 'your match with the truth'], [Math.round(S.kmRand*100) + '%', 'k-means, k = 3'], [Math.round(S.best.r*100) + '%', `best DBSCAN (radius ${S.best.e}, min ${S.best.m})`]],
+    'DBSCAN has no k. It links together dots that sit close enough to each other (the radius) and have enough neighbours (the minimum), so clusters can be curved, long or any shape, and lone dots are left as noise. Too small a radius shatters a road into pieces; too big merges everything. k-means can only draw round-ish blobs.', pts), 1200);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+photo('startImg', 'startCredit', PH.traffic); photo('endImg', 'endCredit', PH.coffee);
+soundButton('btnSound'); newGame(); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>
