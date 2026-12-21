@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Houseboat Season · AI Yatra: Srinagar</title>
+<meta name="description" content="AI Yatra, Srinagar: learn time-series forecasting (trend, seasonality, surprises) by planning bookings for a houseboat on Dal Lake.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/yatra.css">
+<style>
+/* Srinagar theme: Dal Lake blue, chinar leaf orange-red, snow white; shikara motif */
+:root{--paper:#F4F9FC;--paper2:#E3EFF6;--line:#BCD6E6;--ink:#10283A;--muted:#4C6577;--maroon:#0B3B5C;--saffron:#E0612A;--acc-dark:#A3401A;--teal:#1F6FA8;--green:#2E7D5B}
+html,body{background:var(--paper)}
+.topbar{background:linear-gradient(90deg,#0B3B5C,#1F6FA8);position:relative;border-bottom:5px solid #E0612A}
+.topbar .logo{color:#FFFFFF}
+.topbar .logo::before{content:"";display:inline-block;width:34px;height:12px;margin-right:10px;vertical-align:-1px;background:#E0612A;clip-path:polygon(0 30%,100% 0,88% 60%,70% 100%,15% 100%,5% 60%)}
+.topbar .stat b{color:#0B3B5C}
+.iconbtn{border-color:#CFE6F5;color:#CFE6F5}
+.hero::after{background:linear-gradient(180deg,rgba(5,25,40,.05) 30%,rgba(5,25,40,.8))}
+.board{background:#fff;border-color:#9CC3DB}
+.ticket{border-color:#0B3B5C;background:#E3EFF6;background-image:radial-gradient(circle at 92% 16%,#fff 0 18%,transparent 19%),linear-gradient(0deg,rgba(31,111,168,.12),transparent 40%)}
+.ticket .tag{color:#0B3B5C}
+.stamp{border-color:#E0612A;color:#E0612A}
+.phone{background:#0E2231}
+.msg{background:#1E3A50}.msg b{color:#9ED0F2}
+.msg.me{background:#2E7D5B}
+.btn.alt{background:#1F6FA8;box-shadow:0 4px 0 #134A74}
+.modal{background:#F4F9FC}
+.lesson{background:#E4F1EA}
+.seasons{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 12px}
+.seasons label{font-size:14px;font-weight:700;display:block}
+.seasons input[type=range]{min-width:0;width:100%;height:28px}
+.kv{font-weight:400;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../../#games">AI Yatra · Srinagar</a>
+  <span class="stat">Round <b id="hRound">1/3</b></span>
+  <span class="stat">Season earnings <b id="hWallet">₹0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+<div class="hero"><img id="heroImg" alt=""><div class="credit" id="heroCredit"></div><div class="cap"><div class="kick" id="heroKick"></div><h1 id="heroTitle"></h1></div></div>
+
+<main class="wrap">
+  <section class="board" aria-label="Chart"><svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Monthly bookings chart"></svg></section>
+  <aside class="side">
+    <div class="ticket"><div class="tag" id="tTag"></div><h3 id="tTitle"></h3><p id="tText" style="margin:0"></p></div>
+    <div class="phone" aria-label="Phone messages"><div class="ph-top"><span>07:30</span><span>Dal Lake Hosts</span></div><div id="msgs"></div></div>
+  </aside>
+  <section class="panel" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <div class="photo"><img id="startImg" alt=""><span class="credit" id="startCredit"></span></div>
+    <span class="hint" style="font-weight:800;letter-spacing:.12em">AI YATRA · STOP 5 OF 6</span>
+    <h1>Houseboat Season</h1>
+    <p>You have inherited a houseboat on Dal Lake, along with a kettle of kahwa that never runs out. Guests come for the shikara rides, the chinar trees, the apples and saffron, and now and then a tourist asks where the snow is. (In July.) You must guess how many bookings next month brings, so you know how much to cook and whom to hire. That is time-series forecasting.</p>
+    <div class="steps"><div class="step"><span>1</span>Find the trend</div><div class="step"><span>2</span>Add the seasons</div><div class="step"><span>3</span>Meet a surprise</div></div>
+    <div class="row"><button class="btn" id="btnStart" type="button">Shikara chalao!</button></div>
+    <p class="hint">All guests, hosts and numbers are made up and simplified. Photos: Wikimedia Commons, credited on each image.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <span class="stamp" id="rStamp">PASSED</span>
+    <h2 id="rTitle"></h2>
+    <div class="meter" id="rMeter"></div>
+    <div class="lesson"><b>What you just learned: </b><span id="rLesson"></span></div>
+    <div class="row"><button class="btn" id="btnNext" type="button">Next round</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+    <div class="photo"><img id="endImg" alt=""><span class="credit" id="endCredit"></span></div>
+    <span class="stamp">SRINAGAR ✓</span>
+    <h1 id="eTitle"></h1>
+    <p id="eText"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="btn" id="btnAgain" type="button">Play again</button><a class="btn ghost" style="text-decoration:none" href="../../#games">Back to the games</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, show, hide, say, sfx, soundButton, rng, gauss, clamp} = Arcade;
+const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const PH = {
+  shikara:{file:'Empty shikara on Dal Lake, Srinagar, India 2013-08-23 (flickr 9967093983).jpg', by:'Fulvio Spada', lic:'CC BY-SA 2.0', alt:'An empty shikara on Dal Lake, Srinagar'},
+  dal:{file:'Dal Lake, Srinagar, Jammu and Kashmir.jpg', by:'Dashrathgoyal85', lic:'CC BY-SA 4.0', alt:'Dal Lake in Srinagar'},
+  chinar:{file:'Chinar bagh.jpg', by:'Talib kashmir', lic:'CC BY-SA 4.0', alt:'Chinar trees in autumn colours in Kashmir'},
+  boats:{file:'View of Dal Lake with Houseboats and Shikaras.jpg', by:'Vishalmgs', lic:'CC BY-SA 4.0', alt:'Houseboats and shikaras on Dal Lake'},
+  saffron:{file:'Saffron From Pampore.jpg', by:'Umarsami', lic:'CC BY-SA 4.0', alt:'Saffron flowers and threads from Pampore'}
+};
+const src = p => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(p.file) + '?width=1280';
+const credit = p => `Photo: ${p.by}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}" target="_blank" rel="noopener">${p.lic}</a>, Wikimedia Commons`;
+function photo(i, c, p){ $(i).src = src(p); $(i).alt = p.alt; $(c).innerHTML = credit(p); }
+
+/* ---------- the houseboat's history ---------- */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let SEAS = [4, 8, -14, 6, 26, 38, 28, 8, -6, 12, -20, -6]; const sm = SEAS.reduce((a, b) => a + b, 0)/12; SEAS = SEAS.map(v => v - sm);
+const BASE = 62, SLOPE = 1.1;
+const SEASON_NOTE = ['snow-seekers', 'snow-seekers', 'quiet month', 'spring blossom', 'summer starts', 'summer peak', 'summer peak', 'late summer', 'quiet month', 'apples and saffron', 'quiet month', 'snow-seekers'];
+const r0 = rng(5); let DATA;
+function build(){
+  const r = rng(5);
+  DATA = Array.from({length:48}, (_, t) => {
+    const m = t % 12; let v = BASE + SLOPE*t + SEAS[m] + gauss(r)*4.5;
+    if (t === 31) v += 26;            // year 3: one-off music festival in August
+    if (t === 41) v -= 34;            // year 4: heavy rains wash out June
+    if (t === 42) v += 14;            // rebooked into July
+    return Math.round(v);
+  });
+}
+build();
+const T = n => Array.from({length:n}, (_, i) => i);
+function ols(y){ const n = y.length, xm = (n - 1)/2, ym = y.reduce((a, b) => a + b, 0)/n; let nu = 0, de = 0; y.forEach((v, i) => { nu += (i - xm)*(v - ym); de += (i - xm)**2; }); const b = nu/de; return {a:ym - b*xm, b}; }
+const rmse = (p, y) => Math.sqrt(p.reduce((s, v, i) => s + (v - y[i])**2, 0)/y.length);
+const mae = (p, y) => p.reduce((s, v, i) => s + Math.abs(v - y[i]), 0)/y.length;
+const HIST = () => DATA.slice(0, 36);
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {round:0, wallet:0, log:[]}; $('hWallet').textContent = INR(0); start(); }
+function money(d){ S.wallet += d; $('hWallet').textContent = INR(S.wallet); }
+function phone(list){ $('msgs').innerHTML = list.map(([w, t, me]) => `<div class="msg${me ? ' me' : ''}"><b>${w}</b>${t}</div>`).join(''); }
+function start(){ $('hRound').textContent = `${S.round+1}/3`; [r1, r2, r3][S.round](); }
+function finish(title, pass, meter, lesson, pts){
+  money(pts*250);
+  $('rTitle').textContent = title; $('rStamp').textContent = pass ? 'PASSED' : 'TRY HARDER'; $('rStamp').style.color = $('rStamp').style.borderColor = pass ? 'var(--green)' : 'var(--red)';
+  $('rMeter').innerHTML = meter.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('') + `<div><b>+${pts}</b><span>points</span></div>`;
+  $('rLesson').textContent = lesson; $('btnNext').textContent = S.round === 2 ? 'Close the season' : 'Next round';
+  S.log.push({t:['Find the trend', 'Add the seasons', 'Meet a surprise'][S.round], pts});
+  sfx(pass ? 'good' : 'bad'); show('ovResult'); say(title + '. ' + lesson);
+}
+function next(){ hide('ovResult'); if (S.round === 2) return end(); S.round++; start(); }
+function end(){
+  const tot = S.log.reduce((s, l) => s + l.pts, 0);
+  $('eTitle').textContent = tot >= 250 ? 'Master of the Dal' : tot >= 170 ? 'Kahwa for everyone' : tot >= 100 ? 'A few empty rooms' : 'Check the weather next time';
+  $('eText').textContent = `You scored ${tot} of 300 and earned ${INR(S.wallet)} this season. A time series is a number measured over time. You split it into a trend (the slow direction) and a seasonal pattern (the repeating calendar), then learned that a one-off surprise cannot be forecast, and that last year is a clue, not a copy.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span>${l.t}</span><b>+${l.pts}</b></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- chart ---------- */
+const L = 62, R = 706, TP = 20, B = 340, XT = 48, YMAX = 200;
+const X = t => L + t/(XT - 1)*(R - L), Y = v => B - v/YMAX*(B - TP);
+function frame(){
+  let g = `<rect width="720" height="420" fill="#fff"/>`;
+  for (let i = 0; i <= 5; i++){ const v = i*YMAX/5; g += `<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#E1EDF5"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="#4C6577">${v}</text>`; }
+  for (let y = 0; y < 4; y++){ g += `<text x="${X(y*12 + 5.5)}" y="${B+20}" text-anchor="middle" font-size="13" font-weight="700" fill="#10283A">Year ${y+1}</text>`; for (let m = 0; m < 12; m += 3) g += `<text x="${X(y*12 + m)}" y="${B+36}" text-anchor="middle" font-size="10" fill="#4C6577">${MON[m]}</text>`; if (y) g += `<line x1="${X(y*12 - .5)}" y1="${TP}" x2="${X(y*12 - .5)}" y2="${B}" stroke="#BCD6E6" stroke-dasharray="3 4"/>`; }
+  g += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#4C6577"/><line x1="${L}" y1="${TP}" x2="${L}" y2="${B}" stroke="#4C6577"/><text x="16" y="${(TP+B)/2}" transform="rotate(-90 16 ${(TP+B)/2})" text-anchor="middle" font-size="14" font-weight="700" fill="#10283A">Bookings per month</text>`;
+  return g;
+}
+const line = (arr, off, col, w, dash) => `<polyline points="${arr.map((v, i) => X(i + off) + ',' + Y(v)).join(' ')}" fill="none" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="' + dash + '"' : ''} stroke-linejoin="round"/>`;
+const dots = (arr, off, col, r) => arr.map((v, i) => `<circle cx="${X(i + off)}" cy="${Y(v)}" r="${r}" fill="${col}"/>`).join('');
+const key = items => { let x = 70, s = ''; items.forEach(([c, t, d]) => { s += `<line x1="${x}" y1="402" x2="${x+26}" y2="402" stroke="${c}" stroke-width="4" ${d ? 'stroke-dasharray="' + d + '"' : ''}/><text x="${x+32}" y="406" font-size="12" fill="#10283A">${t}</text>`; x += 40 + t.length*6.6; }); return s; };
+
+/* ---------- Round 1: trend ---------- */
+function r1(){
+  photo('heroImg', 'heroCredit', PH.dal);
+  $('heroKick').textContent = 'Round 1 · Trend'; $('heroTitle').textContent = 'Three years on the lake';
+  $('tTag').textContent = 'Mission 1'; $('tTitle').textContent = 'Find the trend';
+  $('tText').textContent = 'Here are 36 months of bookings for your houseboat. Ignore the ups and downs for now and draw the straight line that shows where business is heading: where it started and how fast it grows each month.';
+  phone([['Bashir Chacha', 'Beta, my father counted guests with pebbles. You have a phone. Count better.'], ['Nusrat, guest manager', 'More guests every year, but the line goes up and down like a shikara in the wind.'], ['Tourist (Mr. Mehta)', 'Is the snow available in July? Asking for my family.']]);
+  const y = HIST(); S.y = y; S.fit = ols(y); S.lock = false;
+  $('ctl').innerHTML = `<h2>Your trend line</h2>
+    <div class="row"><label for="a" style="min-width:190px">Starting level: <b id="av"></b></label><input type="range" id="a" min="20" max="120" step="1" value="50" aria-label="Starting level of the trend line"></div>
+    <div class="row"><label for="b" style="min-width:190px">Growth per month: <b id="bv"></b></label><input type="range" id="b" min="-1" max="4" step=".1" value="0" aria-label="Growth per month"></div>
+    <div class="meter"><div><b id="mErr">-</b><span>average miss (bookings a month)</span></div><div><b id="mGrow">-</b><span>extra bookings per year</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Lock in my trend</button><span class="hint">Aim for the line that sits through the middle of the points.</span></div>`;
+  ['a', 'b'].forEach(i => $(i).oninput = draw1); $('lock').onclick = lock1; draw1();
+}
+function draw1(){
+  const a = +$('a').value, b = +$('b').value, p = S.y.map((_, i) => a + b*i); $('av').textContent = a; $('bv').textContent = b.toFixed(1);
+  let s = frame() + `<rect x="${X(35.5)}" y="${TP}" width="${R - X(35.5)}" height="${B - TP}" fill="#F0F6FA"/><text x="${(X(35.5) + R)/2}" y="${TP + 16}" text-anchor="middle" font-size="12" fill="#4C6577">Year 4: not seen yet</text>` + line(S.y, 0, '#9CC3DB', 2) + dots(S.y, 0, '#1F6FA8', 3.4) + line(p, 0, '#E0612A', 4);
+  if (S.lock){ const f = S.fit; s += line(S.y.map((_, i) => f.a + f.b*i), 0, '#2E7D5B', 4, '9 6'); }
+  s += key([['#9CC3DB', 'monthly bookings'], ['#E0612A', 'your trend'], ...(S.lock ? [['#2E7D5B', 'best straight line', '9 6']] : [])]);
+  $('chart').setAttribute('aria-label', `Bookings over 36 months with your trend line starting at ${a} and growing ${b.toFixed(1)} per month.`);
+  $('chart').innerHTML = s; $('mErr').textContent = mae(p, S.y).toFixed(1); $('mGrow').textContent = '+' + (b*12).toFixed(0);
+}
+function lock1(){
+  S.lock = true; ['a', 'b', 'lock'].forEach(i => $(i).disabled = true); sfx('click'); draw1();
+  const a = +$('a').value, b = +$('b').value, f = S.fit, you = mae(S.y.map((_, i) => a + b*i), S.y), best = mae(S.y.map((_, i) => f.a + f.b*i), S.y);
+  const pts = Math.round(clamp(100 - (you - best)/best*120, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'The line is true!' : 'The line wobbles', pts >= 60,
+    [[you.toFixed(1), 'your average miss'], [best.toFixed(1), 'best straight line'], [`+${(f.b*12).toFixed(0)} a year`, 'real growth']],
+    'The trend is the slow, long-run direction of a time series. The best straight line is found by least squares: it makes the total squared gap to the points as small as possible. The leftover wiggles are not errors in the line, they are the next thing to model.', pts), 900);
+}
+
+/* ---------- Round 2: seasonality ---------- */
+function r2(){
+  photo('heroImg', 'heroCredit', PH.chinar);
+  $('heroKick').textContent = 'Round 2 · Seasonality'; $('heroTitle').textContent = 'The chinars turn, the guests come';
+  $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'Add the calendar';
+  $('tText').textContent = 'The trend line is in place (green). Each month of the year has its own habit: summer crowds, snow-seekers in winter, apple and saffron visitors in autumn. Set how far above or below the trend each month usually sits, and make your orange line hug the data.';
+  phone([['Nusrat, guest manager', 'June is full every year. Also every year I am surprised. Why am I surprised?'], ['Kahwa-wala Yasir', 'Saffron time, October. Everyone asks for the kahwa with extra badam.'], ['Bashir Chacha', 'In my day we only had two seasons: guests and no guests.']]);
+  const y = HIST(); S.y = y; S.fit = ols(y); S.lock = false; S.avg = null;
+  const res = y.map((v, i) => v - (S.fit.a + S.fit.b*i)); S.ai = MON.map((_, m) => Math.round([0, 1, 2].reduce((s, k) => s + res[m + 12*k], 0)/3));
+  S.sea = new Array(12).fill(0); S.hint = false;
+  $('ctl').innerHTML = `<h2>Seasonal pattern: above or below the trend</h2>
+    <div class="seasons">${MON.map((m, i) => `<div><label for="m${i}">${m} <span class="kv" id="mv${i}">0</span> <span class="kv">${SEASON_NOTE[i]}</span></label><input type="range" id="m${i}" min="-50" max="50" step="2" value="0" aria-label="${m} seasonal adjustment"></div>`).join('')}</div>
+    <div class="meter"><div><b id="mErr">-</b><span>average miss (bookings a month)</span></div></div>
+    <div class="row"><button class="chipbtn" id="hint" type="button" aria-pressed="false">Show each month\u2019s typical gap (3-year average)</button><button class="btn" id="lock" type="button">Lock in my seasons</button></div>`;
+  MON.forEach((_, i) => $('m' + i).oninput = () => { S.sea[i] = +$('m' + i).value; draw2(); });
+  $('hint').onclick = () => { S.hint = !S.hint; $('hint').setAttribute('aria-pressed', S.hint); draw2(); };
+  $('lock').onclick = lock2; draw2();
+}
+function model2(sea){ return S.y.map((_, i) => S.fit.a + S.fit.b*i + sea[i % 12]); }
+function draw2(){
+  MON.forEach((_, i) => $('mv' + i).textContent = (S.sea[i] > 0 ? '+' : '') + S.sea[i]);
+  const p = model2(S.sea);
+  let s = frame() + line(S.y, 0, '#9CC3DB', 2) + dots(S.y, 0, '#1F6FA8', 3.4) + line(S.y.map((_, i) => S.fit.a + S.fit.b*i), 0, '#2E7D5B', 3, '9 6') + line(p, 0, '#E0612A', 4);
+  if (S.hint) { const res = S.y.map((v, i) => v - (S.fit.a + S.fit.b*i)); s += res.map((v, i) => `<circle cx="${X(i)}" cy="${Y(S.fit.a + S.fit.b*i + S.ai[i % 12])}" r="4.5" fill="none" stroke="#8E44AD" stroke-width="2"/>`).join(''); }
+  if (S.lock) s += line(model2(S.ai), 0, '#8E44AD', 3);
+  s += key([['#9CC3DB', 'bookings'], ['#2E7D5B', 'trend', '9 6'], ['#E0612A', 'trend + your seasons'], ...(S.hint || S.lock ? [['#8E44AD', 'average gap per month']] : [])]);
+  $('chart').setAttribute('aria-label', 'Bookings over 36 months with trend and your seasonal model.');
+  $('chart').innerHTML = s; $('mErr').textContent = mae(p, S.y).toFixed(1);
+}
+function lock2(){
+  S.lock = true; MON.forEach((_, i) => $('m' + i).disabled = true); $('lock').disabled = true; sfx('click'); draw2();
+  const you = mae(model2(S.sea), S.y), ai = mae(model2(S.ai), S.y), trendOnly = mae(model2(new Array(12).fill(0)), S.y);
+  const pts = Math.round(clamp(100 - (you - ai)/ai*20, 0, 100)), pk = S.ai.indexOf(Math.max(...S.ai));
+  setTimeout(() => finish(pts >= 80 ? 'You hear the seasons' : 'The calendar is unkind', pts >= 60,
+    [[you.toFixed(1), 'your average miss'], [ai.toFixed(1), 'seasonal model'], [trendOnly.toFixed(1), 'trend only'], [MON[pk], 'peak month']],
+    'Seasonality is a pattern that repeats on the calendar. The simplest way to find it: remove the trend, then average each calendar month across the years. Add that pattern back onto the trend and the forecast follows the data far better. What is left over is noise, which no model can remove.', pts), 900);
+}
+
+/* ---------- Round 3: forecast next year, and a surprise ---------- */
+function r3(){
+  photo('heroImg', 'heroCredit', PH.boats);
+  $('heroKick').textContent = 'Round 3 · Forecast and the surprise'; $('heroTitle').textContent = 'What will Year 4 bring?';
+  $('tTag').textContent = 'Mission 3'; $('tTitle').textContent = 'Forecast the next 12 months';
+  $('tText').textContent = 'Plan Year 4. Your forecast = the trend carried forward + the seasonal pattern. Choose how much of the seasonal pattern to trust and whether to nudge the level up or down. Then we reveal what actually happened. Watch last year too: it was not an ordinary year.';
+  phone([['Nusrat, guest manager', 'Last August we were packed. A big music festival, remember? Every cook hired extra.'], ['Bashir Chacha', 'So next August: same crowd, same cooks, same kahwa. Yes?'], ['You', 'Hmm. Is last year really a template, or just one example?', true]]);
+  const y = HIST(); S.y = y; S.fit = ols(y);
+  const res = y.map((v, i) => v - (S.fit.a + S.fit.b*i)); S.sa = MON.map((_, m) => [0, 1, 2].reduce((s, k) => s + res[m + 12*k], 0)/3);
+  S.algo = Array.from({length:12}, (_, m) => S.fit.a + S.fit.b*(36 + m) + S.sa[m]);
+  S.last = y.slice(24, 36); S.act = DATA.slice(36); S.lock = false;
+  const sd = Math.sqrt(res.map((v, i) => v - S.sa[i % 12]).reduce((s, v) => s + v*v, 0)/33); S.sd = sd;
+  $('ctl').innerHTML = `<h2>Your Year 4 forecast</h2>
+    <div class="row"><label for="sw" style="min-width:230px">Seasonal pattern to trust: <b id="swv"></b></label><input type="range" id="sw" min="0" max="150" step="10" value="0" aria-label="Percent of seasonal pattern to trust"></div>
+    <div class="row"><label for="lv" style="min-width:230px">Nudge the level: <b id="lvv"></b></label><input type="range" id="lv" min="-20" max="20" step="1" value="0" aria-label="Level nudge in bookings per month"></div>
+    <div class="row"><button class="chipbtn" id="cmp" type="button" aria-pressed="false">Also show "same as last year"</button><button class="btn" id="lock" type="button">Reveal Year 4</button></div>`;
+  S.cmp = false; ['sw', 'lv'].forEach(i => $(i).oninput = draw3);
+  $('cmp').onclick = () => { S.cmp = !S.cmp; $('cmp').setAttribute('aria-pressed', S.cmp); draw3(); };
+  $('lock').onclick = lock3; draw3();
+}
+const mine3 = () => { const sw = +$('sw').value/100, lv = +$('lv').value; return Array.from({length:12}, (_, m) => S.fit.a + S.fit.b*(36 + m) + sw*S.sa[m] + lv); };
+function draw3(){
+  const sw = +$('sw').value, lv = +$('lv').value; $('swv').textContent = sw + '%'; $('lvv').textContent = (lv > 0 ? '+' : '') + lv;
+  const f = mine3();
+  let s = frame() + `<rect x="${X(35.5)}" y="${TP}" width="${R - X(35.5)}" height="${B - TP}" fill="#F0F6FA"/>` + line(S.y, 0, '#9CC3DB', 2) + dots(S.y, 0, '#1F6FA8', 3.4);
+  if (S.lock){
+    s += `<polygon points="${S.algo.map((v, i) => X(36 + i) + ',' + Y(v + 2*S.sd)).join(' ')} ${S.algo.map((v, i) => X(47 - i) + ',' + Y(S.algo[11 - i] - 2*S.sd)).join(' ')}" fill="#8E44AD" opacity=".15"/>`;
+    s += line(S.algo, 36, '#8E44AD', 3) + line(S.act, 36, '#10283A', 3) + dots(S.act, 36, '#10283A', 3.6);
+    s += `<text x="${X(41)}" y="${Y(S.act[5]) + 24}" text-anchor="middle" font-size="12" font-weight="800" fill="#C62828">rains in June</text>`;
+    s += `<text x="${X(31)}" y="${Y(S.y[31]) - 10}" text-anchor="middle" font-size="12" font-weight="800" fill="#C62828">festival</text>`;
+  }
+  if (S.cmp) s += line(S.last, 36, '#E0A800', 3, '3 4');
+  s += line(f, 36, '#E0612A', 4);
+  s += key([['#9CC3DB', 'bookings so far'], ['#E0612A', 'your forecast'], ...(S.cmp ? [['#E0A800', 'same as last year', '3 4']] : []), ...(S.lock ? [['#10283A', 'what happened'], ['#8E44AD', 'AI forecast + band']] : [])]);
+  $('chart').setAttribute('aria-label', 'Bookings for three years with your forecast for year four.');
+  $('chart').innerHTML = s;
+}
+function lock3(){
+  S.lock = true; ['sw', 'lv', 'lock'].forEach(i => $(i).disabled = true); sfx('click'); draw3();
+  const f = mine3(), you = rmse(f, S.act), ai = rmse(S.algo, S.act), naive = rmse(S.last, S.act);
+  const calm = [...Array(12).keys()].filter(i => i !== 5 && i !== 6), aiC = rmse(calm.map(i => S.algo[i]), calm.map(i => S.act[i]));
+  const pts = Math.round(clamp(100 - (you - ai)/ai*70, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'The season goes smoothly' : 'The lake had other plans', pts >= 60,
+    [[you.toFixed(1), 'your typical miss'], [ai.toFixed(1), 'AI trend + season'], [naive.toFixed(1), '"same as last year"'], [aiC.toFixed(1), 'AI miss in the 10 normal months']],
+    'A forecast is a best guess with a margin, not a promise. In ordinary months the trend-and-season model lands close. A one-off event (June rains) cannot be predicted from history, and it will always land outside the band. And "same as last year" copies last year\u2019s one-off too: the festival in August was a spike, not a pattern. Use the average of several years for the season, and keep a spare plan for surprises.', pts), 1000);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+photo('startImg', 'startCredit', PH.shikara); photo('endImg', 'endCredit', PH.saffron);
+soundButton('btnSound'); newGame(); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>

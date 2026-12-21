@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Tea Taster · AI Yatra: Guwahati</title>
+<meta name="description" content="AI Yatra, Guwahati: learn anomaly detection (z-scores, isolation forest, imbalanced data) by spotting bad batches in an Assam tea garden.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../shared/yatra.css">
+<style>
+/* Guwahati theme: tea green, gamosa red-and-white border, Brahmaputra blue */
+:root{--paper:#F7F8EC;--paper2:#E8EDD2;--line:#CBD7A4;--ink:#1D2A18;--muted:#56634B;--maroon:#2F6B3A;--saffron:#C4262E;--acc-dark:#8B151B;--teal:#2A6F9E;--green:#2F6B3A;--red:#C4262E}
+html,body{background:var(--paper)}
+.topbar{background:#2F6B3A;border-bottom:10px solid transparent;border-image:repeating-linear-gradient(90deg,#C4262E 0 18px,#fff 18px 22px,#C4262E 22px 26px,#fff 26px 30px,#C4262E 30px 48px) 1}
+.topbar .logo{color:#F3F8DB}
+.topbar .logo::before{content:"\2615 ";}
+.topbar .stat b{color:#2F6B3A}
+.iconbtn{border-color:#E3F0C0;color:#E3F0C0}
+.hero::after{background:linear-gradient(180deg,rgba(10,30,10,.05) 30%,rgba(10,30,10,.8))}
+.board{background:#fff;border-color:#A9C07A}
+.ticket{border:2px solid #2F6B3A;background:var(--paper2);border-image:none;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 7px #C4262E}
+.ticket{padding:20px 22px}
+.ticket .tag{color:#C4262E}
+.stamp{border-color:#C4262E;color:#C4262E}
+.phone{background:#18241A}
+.msg{background:#27382A}.msg b{color:#B7E38A}
+.msg.me{background:#2A6F9E}
+.btn.alt{background:#2A6F9E;box-shadow:0 4px 0 #1B4A6B}
+.modal{background:#F7F8EC;border-color:#2F6B3A}
+.modal h1,.modal h2,.panel h2{color:#2F6B3A}
+.lesson{background:#E5F0E8}
+select{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-weight:600;max-width:100%}
+.row .hint b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="../../#games">AI Yatra · Guwahati</a>
+  <span class="stat">Round <b id="hRound">1/3</b></span>
+  <span class="stat">Shipments saved <b id="hWallet">₹0</b></span>
+  <button class="iconbtn" id="btnSound" type="button" aria-label="Sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg></button>
+</header>
+<div class="hero"><img id="heroImg" alt=""><div class="credit" id="heroCredit"></div><div class="cap"><div class="kick" id="heroKick"></div><h1 id="heroTitle"></h1></div></div>
+
+<main class="wrap">
+  <section class="board" aria-label="Chart"><svg id="chart" viewBox="0 0 720 420" role="img" aria-label="Tea batch chart"></svg></section>
+  <aside class="side">
+    <div class="ticket"><div class="tag" id="tTag"></div><h3 id="tTitle"></h3><p id="tText" style="margin:0"></p></div>
+    <div class="phone" aria-label="Phone messages"><div class="ph-top"><span>06:15</span><span>Garden Tasting Room</span></div><div id="msgs"></div></div>
+  </aside>
+  <section class="panel" id="ctl"></section>
+</main>
+
+<div class="overlay" id="ovStart">
+  <div class="modal">
+    <div class="photo"><img id="startImg" alt=""><span class="credit" id="startCredit"></span></div>
+    <span class="hint" style="font-weight:800;letter-spacing:.12em">AI YATRA · STOP 6 OF 6</span>
+    <h1>The Tea Taster</h1>
+    <p>Welcome to an Assam tea garden, with the Brahmaputra just down the road from Guwahati. Every morning new batches of tea arrive in the tasting room, and a few of them are bad: damp, burnt or off. You must spot those before they ship. Bad batches are rare and odd, and finding the odd one out is anomaly detection.</p>
+    <div class="steps"><div class="step"><span>1</span>Too far from normal (z-score)</div><div class="step"><span>2</span>Odd in combination (isolation forest)</div><div class="step"><span>3</span>One bad in 200 (precision and recall)</div></div>
+    <div class="row"><button class="btn" id="btnStart" type="button">Chalo, taste karte hain!</button></div>
+    <p class="hint">All people, gardens and batches are made up. Photos: Wikimedia Commons, credited on each image.</p>
+  </div>
+</div>
+
+<div class="overlay" id="ovResult" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rTitle">
+    <span class="stamp" id="rStamp">PASSED</span>
+    <h2 id="rTitle"></h2>
+    <div class="meter" id="rMeter"></div>
+    <div class="lesson"><b>What you just learned: </b><span id="rLesson"></span></div>
+    <div class="row"><button class="btn" id="btnNext" type="button">Next round</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ovEnd" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eTitle">
+    <div class="photo"><img id="endImg" alt=""><span class="credit" id="endCredit"></span></div>
+    <span class="stamp">GUWAHATI ✓</span>
+    <h1 id="eTitle"></h1>
+    <p id="eText"></p>
+    <div class="log" id="eLog"></div>
+    <div class="row"><button class="btn" id="btnAgain" type="button">Play again</button><a class="btn ghost" style="text-decoration:none" href="../../#games">Back to the games</a></div>
+  </div>
+</div>
+<p class="sr" id="live" aria-live="assertive"></p>
+
+<script src="../shared/arcade.js"></script>
+<script>
+(() => {
+'use strict';
+const {$, show, hide, say, sfx, soundButton, rng, gauss, clamp} = Arcade;
+const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
+const PH = {
+  garden:{file:'Assam tea garden view.jpeg', by:'Diganta Talukdar', lic:'CC BY-SA 4.0', alt:'A tea garden in Assam'},
+  river:{file:'Brahmaputra River bed in Guwahati city 14.jpg', by:'Pinakpani', lic:'CC BY 4.0', alt:'The Brahmaputra river at Guwahati'},
+  hill:{file:'Kamakhya Temple, Nilanchal pahad.jpg', by:'Medhi jyoti', lic:'CC BY-SA 4.0', alt:'Nilachal hill in Guwahati'},
+  bank:{file:'Bank of Brahmaputra river-Guwahati 2.jpg', by:'ThePerfectYellow', lic:'CC BY 4.0', alt:'The bank of the Brahmaputra at Guwahati'},
+  river2:{file:'Brahmaputra River bed in Guwahati city 21.jpg', by:'Pinakpani', lic:'CC BY 4.0', alt:'The Brahmaputra river bed at Guwahati'}
+};
+const src = p => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(p.file) + '?width=1280';
+const credit = p => `Photo: ${p.by}, <a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(p.file)}" target="_blank" rel="noopener">${p.lic}</a>, Wikimedia Commons`;
+function photo(i, c, p){ $(i).src = src(p); $(i).alt = p.alt; $(c).innerHTML = credit(p); }
+const mean = a => a.reduce((x, y) => x + y, 0)/a.length;
+const sdev = a => { const m = mean(a); return Math.sqrt(mean(a.map(v => (v - m)**2))); };
+
+/* ---------- state ---------- */
+let S;
+function newGame(){ S = {round:0, wallet:0, log:[]}; $('hWallet').textContent = INR(0); start(); }
+function money(d){ S.wallet += d; $('hWallet').textContent = INR(S.wallet); }
+function phone(list){ $('msgs').innerHTML = list.map(([w, t, me]) => `<div class="msg${me ? ' me' : ''}"><b>${w}</b>${t}</div>`).join(''); }
+function start(){ $('hRound').textContent = `${S.round+1}/3`; [r1, r2, r3][S.round](); }
+function finish(title, pass, meter, lesson, pts){
+  money(pts*300);
+  $('rTitle').textContent = title; $('rStamp').textContent = pass ? 'PASSED' : 'TRY HARDER'; $('rStamp').style.color = $('rStamp').style.borderColor = pass ? 'var(--green)' : 'var(--red)';
+  $('rMeter').innerHTML = meter.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('') + `<div><b>+${pts}</b><span>points</span></div>`;
+  $('rLesson').textContent = lesson; $('btnNext').textContent = S.round === 2 ? 'Close the tasting room' : 'Next round';
+  S.log.push({t:['Z-score', 'Isolation forest', 'One in 200'][S.round], pts});
+  sfx(pass ? 'good' : 'bad'); show('ovResult'); say(title + '. ' + lesson);
+}
+function next(){ hide('ovResult'); if (S.round === 2) return end(); S.round++; start(); }
+function end(){
+  const tot = S.log.reduce((s, l) => s + l.pts, 0);
+  $('eTitle').textContent = tot >= 250 ? 'Head Taster of the Garden!' : tot >= 170 ? 'A nose to be trusted' : tot >= 100 ? 'A few damp chests shipped' : 'Back to the leaf, beta';
+  $('eText').textContent = `You scored ${tot} of 300 and saved ${INR(S.wallet)} of shipments. Anomaly detection finds the rare, odd cases. You used a z-score (far from the average on one measure), an isolation forest (odd in combination, easy to isolate), and precision and recall, because with one bad batch in 200 a plain accuracy figure can look great while catching nothing.`;
+  $('eLog').innerHTML = S.log.map(l => `<div><span>${l.t}</span><b>+${l.pts}</b></div>`).join('');
+  sfx('good'); show('ovEnd');
+}
+
+/* ---------- chart helpers ---------- */
+const L = 62, R = 706, TP = 24, B = 340;
+function axes(xl, yl, x0, x1, y0, y1, fx, fy, nx = 6, ny = 5){
+  const X = v => L + (v - x0)/(x1 - x0)*(R - L), Y = v => B - (v - y0)/(y1 - y0)*(B - TP);
+  let g = `<rect width="720" height="420" fill="#fff"/>`;
+  for (let i = 0; i <= ny; i++){ const v = y0 + i*(y1 - y0)/ny; g += `<line x1="${L}" y1="${Y(v)}" x2="${R}" y2="${Y(v)}" stroke="#E5ECD2"/><text x="${L-8}" y="${Y(v)+4}" text-anchor="end" font-size="13" fill="#56634B">${fy(v)}</text>`; }
+  for (let i = 0; i <= nx; i++){ const v = x0 + i*(x1 - x0)/nx; g += `<text x="${X(v)}" y="${B+20}" text-anchor="middle" font-size="13" fill="#56634B">${fx(v)}</text>`; }
+  g += `<line x1="${L}" y1="${B}" x2="${R}" y2="${B}" stroke="#56634B"/><line x1="${L}" y1="${TP}" x2="${L}" y2="${B}" stroke="#56634B"/><text x="${(L+R)/2}" y="${B+46}" text-anchor="middle" font-size="14" font-weight="700" fill="#1D2A18">${xl}</text><text x="16" y="${(TP+B)/2}" transform="rotate(-90 16 ${(TP+B)/2})" text-anchor="middle" font-size="14" font-weight="700" fill="#1D2A18">${yl}</text>`;
+  return {g, X, Y};
+}
+const key = items => { let x = 66, s = ''; items.forEach(([c, t, shape]) => { s += shape === 'tri' ? `<path d="M${x},410 l7,-12 l7,12 z" fill="${c}"/>` : `<rect x="${x}" y="398" width="14" height="12" fill="${c}"/>`; s += `<text x="${x+20}" y="408" font-size="12" fill="#1D2A18">${t}</text>`; x += 36 + t.length*6.4; }); return s; };
+
+/* ---------- Round 1: z-score on one measure ---------- */
+const MISS1 = 60000, FALSE1 = 3000;
+function r1(){
+  photo('heroImg', 'heroCredit', PH.river);
+  $('heroKick').textContent = 'Round 1 · Z-score'; $('heroTitle').textContent = 'Too far from normal';
+  $('tTag').textContent = 'Mission 1'; $('tTitle').textContent = 'Moisture check';
+  $('tText').textContent = `Each of today\u2019s 160 batches has a moisture reading. Tea is normally about 5%. A z-score counts how many standard deviations a batch sits from the average. Choose your cut-off: flag batches further than z. A bad batch that ships costs ${INR(MISS1)}; re-tasting a good one costs ${INR(FALSE1)}.`;
+  phone([['Manager Bhaskar', 'Damp tea grows mould in the container. By the time Rotterdam opens the box, it is too late.'], ['Rupali, head taster', 'Beta, the North-East is not one place. Assam tea has its own habits. Ours is: be dry.'], ['Delhi buyer', 'Assam? That is near Nagaland, no? Arunachal? ... Anyway, send 40 boxes.']]);
+  const r = rng(13), good = Array.from({length:150}, () => clamp(+(5 + gauss(r)*.5).toFixed(2), 3, 8.8)), bad = [3.1, 3.4, 6.9, 7.2, 7.6, 8.0, 8.4, 8.6, 6.5, 6.6];
+  S.b = [...good.map(v => ({v, bad:false})), ...bad.map(v => ({v, bad:true}))]; S.b.sort(() => r() - .5);
+  const vals = S.b.map(b => b.v); S.m = mean(vals); S.s = sdev(vals); S.lock = false;
+  const grid = Array.from({length:31}, (_, i) => 1 + i*.1); S.cost = z => { const f = S.b.filter(b => Math.abs(b.v - S.m)/S.s > z); const tp = f.filter(b => b.bad).length, fp = f.length - tp, fn = S.b.filter(b => b.bad).length - tp; return {tp, fp, fn, c:fn*MISS1 + fp*FALSE1}; };
+  S.bestZ = grid.reduce((bz, z) => S.cost(z).c < S.cost(bz).c ? z : bz, 1);
+  $('ctl').innerHTML = `<h2>Set your cut-off</h2>
+    <div class="row"><label for="z" style="min-width:200px">Flag if beyond z = <b id="zv"></b></label><input type="range" id="z" min="1" max="4" step=".1" value="2" aria-label="z-score cut-off"></div>
+    <div class="meter"><div><b id="mF">-</b><span>batches flagged</span></div><div><b id="mT">?</b><span>of them really bad</span></div><div><b id="mC">?</b><span>cost of mistakes</span></div></div>
+    <div class="row"><button class="btn" id="lock" type="button">Ship the rest</button><span class="hint">Average ${S.m.toFixed(2)}%, standard deviation ${S.s.toFixed(2)}. The truth is revealed when you ship.</span></div>`;
+  $('z').oninput = draw1; $('lock').onclick = lock1; draw1();
+}
+function draw1(){
+  const z = +$('z').value; $('zv').textContent = z.toFixed(1);
+  const x0 = 2.5, x1 = 9, bw = .25, nb = Math.round((x1 - x0)/bw), cnt = Array.from({length:nb}, () => ({g:0, b:0}));
+  S.b.forEach(b => { const i = clamp(Math.floor((b.v - x0)/bw), 0, nb - 1); cnt[i][b.bad && S.lock ? 'b' : 'g']++; });
+  const ymax = 36, {g, X, Y} = axes('Moisture in dried leaf (%)', 'Number of batches', x0, x1, 0, ymax, v => v.toFixed(1), v => Math.round(v), 6, 6);
+  let s = g; const lo = S.m - z*S.s, hi = S.m + z*S.s;
+  s += `<rect x="${L}" y="${TP}" width="${Math.max(0, X(lo) - L)}" height="${B - TP}" fill="#C4262E" opacity=".08"/><rect x="${X(hi)}" y="${TP}" width="${Math.max(0, R - X(hi))}" height="${B - TP}" fill="#C4262E" opacity=".08"/>`;
+  cnt.forEach((c, i) => { const x = X(x0 + i*bw), w = X(x0 + bw) - X(x0) - 2; if (c.g) s += `<rect x="${x}" y="${Y(c.g)}" width="${w}" height="${B - Y(c.g)}" fill="#7FA95B"/>`; if (c.b) s += `<rect x="${x}" y="${Y(c.g + c.b)}" width="${w}" height="${Y(c.g) - Y(c.g + c.b)}" fill="#C4262E"/>`; });
+  s += `<line x1="${X(S.m)}" y1="${TP}" x2="${X(S.m)}" y2="${B}" stroke="#1D2A18" stroke-dasharray="4 4"/><text x="${X(S.m) + 5}" y="${TP + 12}" font-size="12" fill="#1D2A18">average</text>`;
+  s += `<line x1="${X(lo)}" y1="${TP}" x2="${X(lo)}" y2="${B}" stroke="#C4262E" stroke-width="3"/><line x1="${X(hi)}" y1="${TP}" x2="${X(hi)}" y2="${B}" stroke="#C4262E" stroke-width="3"/>`;
+  if (S.lock){ const zb = S.bestZ, a = S.m - zb*S.s, b2 = S.m + zb*S.s; s += `<line x1="${X(a)}" y1="${TP}" x2="${X(a)}" y2="${B}" stroke="#2A6F9E" stroke-width="3" stroke-dasharray="8 5"/><line x1="${X(b2)}" y1="${TP}" x2="${X(b2)}" y2="${B}" stroke="#2A6F9E" stroke-width="3" stroke-dasharray="8 5"/>`; }
+  s += key([['#7FA95B', 'normal batch'], ['#C4262E', S.lock ? 'bad batch' : 'your flag zone'], ...(S.lock ? [['#2A6F9E', 'best cut-off']] : [])]);
+  $('chart').setAttribute('aria-label', `Histogram of moisture for 160 batches with your cut-off at z = ${z.toFixed(1)}.`);
+  $('chart').innerHTML = s;
+  const r = S.cost(z); $('mF').textContent = r.tp + r.fp; if (S.lock){ $('mT').textContent = r.tp; $('mC').textContent = INR(r.c); }
+}
+function lock1(){
+  S.lock = true; $('z').disabled = $('lock').disabled = true; sfx('click'); draw1();
+  const z = +$('z').value, me = S.cost(z), ai = S.cost(S.bestZ), tot = S.b.filter(b => b.bad).length;
+  const pts = Math.round(clamp(100 - (me.c - ai.c)/60000*25, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'Dry and ready to ship' : 'Some damp chests slipped out', pts >= 60,
+    [[`z > ${z.toFixed(1)}`, `your cut-off: ${me.tp} of ${tot} bad caught, ${me.fp} false alarms`], [`z > ${S.bestZ.toFixed(1)}`, `best cut-off: ${ai.tp} caught, ${ai.fp} false alarms`], [INR(me.c), 'your mistakes cost'], [INR(ai.c), 'best cut-off cost']],
+    'A z-score says how many standard deviations a value is from the average. Values beyond about 3 are rare in bell-shaped data, so they are suspects. There is no magic cut-off: a low z catches more bad batches but raises more false alarms, and the right balance depends on what each kind of mistake costs. One catch: a z-score looks at one measure at a time.', pts), 900);
+}
+
+/* ---------- Round 2: isolation forest ---------- */
+const FEAT = [['Liquor colour', 'colour score'], ['Aroma', 'aroma score'], ['Moisture', 'moisture %'], ['Leaf size', 'leaf size mm']];
+function makeBatches(seed){
+  const r = rng(seed), out = [];
+  for (let i = 0; i < 200; i++){ const c = 60 + clamp(gauss(r), -2.1, 2.1)*8, l = 12 + clamp(gauss(r), -2.1, 2.1)*2; out.push({f:[c, 55 + .8*(c - 60) + gauss(r)*4, 5 - .22*(l - 12) + gauss(r)*.25, l], bad:false}); }
+  for (let i = 0; i < 10; i++){
+    const sg = i % 2 ? -1 : 1, c = 60 + sg*(12 + r()*4), l = 12 + (i % 4 < 2 ? -1 : 1)*(3 + r()*1);
+    out.push({f:[c, 55 - .8*(c - 60) + gauss(r)*2.5, 5 + .22*(l - 12) + gauss(r)*.15, l], bad:true});
+  }
+  return out.sort(() => r() - .5);
+}
+const cfn = n => n > 2 ? 2*(Math.log(n - 1) + .5772) - 2*(n - 1)/n : n === 2 ? 1 : 0;
+function iforest(D, seed, T = 150, psi = 64){
+  const r = rng(seed), maxD = Math.ceil(Math.log2(psi));
+  const grow = (idx, d) => { if (d >= maxD || idx.length <= 1) return {n:idx.length}; const f = Math.floor(r()*4), v = idx.map(i => D[i].f[f]), lo = Math.min(...v), hi = Math.max(...v); if (lo === hi) return {n:idx.length}; const sp = lo + r()*(hi - lo); return {f, sp, a:grow(idx.filter(i => D[i].f[f] < sp), d + 1), b:grow(idx.filter(i => D[i].f[f] >= sp), d + 1)}; };
+  const trees = Array.from({length:T}, () => { const idx = D.map((_, i) => i).sort(() => r() - .5).slice(0, psi); return grow(idx, 0); });
+  const path = (t, x, d) => t.f === undefined ? d + cfn(t.n) : path(x[t.f] < t.sp ? t.a : t.b, x, d + 1);
+  return D.map(p => Math.pow(2, -mean(trees.map(t => path(t, p.f, 0)))/cfn(psi)));
+}
+function f1(flag, D){ const tp = D.filter((b, i) => flag[i] && b.bad).length, fp = D.filter((b, i) => flag[i] && !b.bad).length, fn = D.filter((b, i) => !flag[i] && b.bad).length; return {tp, fp, fn, f:tp ? 2*tp/(2*tp + fp + fn) : 0}; }
+function r2(){
+  photo('heroImg', 'heroCredit', PH.hill);
+  $('heroKick').textContent = 'Round 2 · Isolation forest'; $('heroTitle').textContent = 'Odd, but only in combination';
+  $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'No single number gives it away';
+  $('tText').textContent = 'Now each batch has four measures: liquor colour, aroma, moisture and leaf size. Normally dark colour goes with strong aroma, and big leaves with low moisture. Ten sneaky batches break those habits, yet each single number looks normal. First try the z-score. Then call in the isolation forest.';
+  phone([['Rupali, head taster', 'This one has a strong colour but no aroma. Each number is fine. The batch is not.'], ['Pranjal, momo-wala at the gate', 'Same with my momos. Looks perfect, tastes of nothing. Want one?'], ['Manager Bhaskar', 'Bihu is next week. Everyone wants to go home. Please catch them all today.']]);
+  S.D = makeBatches(8); const D = S.D;
+  S.mu = [0, 1, 2, 3].map(f => mean(D.map(b => b.f[f]))); S.sd = [0, 1, 2, 3].map(f => sdev(D.map(b => b.f[f])));
+  S.zmax = D.map(b => Math.max(...b.f.map((v, f) => Math.abs(v - S.mu[f])/S.sd[f])));
+  S.score = iforest(D, 99); S.rank = S.score.map((v, i) => i).sort((a, b) => S.score[b] - S.score[a]);
+  S.bestN = 1, S.bestF = -1; for (let n = 4; n <= 30; n++){ const fl = D.map((_, i) => S.rank.indexOf(i) < n), r = f1(fl, D); if (r.f > S.bestF){ S.bestF = r.f; S.bestN = n; } }
+  S.bestZ = {f:0}; for (let z = 1; z <= 4; z += .1){ const r = f1(S.zmax.map(v => v > z), D); if (r.f > S.bestZ.f) S.bestZ = {...r, z}; }
+  S.pair = [0, 1]; S.ran = false; S.lock = false;
+  const pairs = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2]];
+  $('ctl').innerHTML = `<h2>Find the oddballs</h2>
+    <div class="row"><label for="pair">View</label><select id="pair">${pairs.map(p => `<option value="${p[0]}${p[1]}">${FEAT[p[0]][0]} vs ${FEAT[p[1]][0]}</option>`).join('')}</select></div>
+    <div class="row"><label for="z" style="min-width:230px">Step 1. z-score on every measure, z = <b id="zv"></b></label><input type="range" id="z" min="1" max="4" step=".1" value="2.5" aria-label="z-score cut-off for any measure"></div>
+    <div class="meter"><div><b id="mZ">-</b><span>z-score finds (of 10 bad)</span></div><div><b id="mZF">-</b><span>z-score false alarms</span></div></div>
+    <div class="row"><button class="btn alt" id="run" type="button">Step 2. Ask the isolation forest</button></div>
+    <div id="forest" hidden>
+      <div class="row"><label for="n" style="min-width:230px">Flag the top <b id="nv"></b> most isolated</label><input type="range" id="n" min="1" max="30" step="1" value="8" aria-label="Number of batches to flag"></div>
+      <div class="meter"><div><b id="mT">-</b><span>bad found (of 10)</span></div><div><b id="mFP">-</b><span>false alarms</span></div></div>
+      <div class="row"><button class="btn" id="lock" type="button">Send these to re-tasting</button></div>
+    </div>`;
+  $('pair').onchange = () => { S.pair = [+$('pair').value[0], +$('pair').value[1]]; draw2(); };
+  $('z').oninput = draw2; $('run').onclick = () => { S.ran = true; $('forest').hidden = false; $('run').disabled = true; sfx('scan'); draw2(); say('Isolation forest has scored every batch. Choose how many to flag.'); };
+  $('n').oninput = draw2; $('lock').onclick = lock2; draw2();
+}
+function draw2(){
+  const [a, b] = S.pair, z = +$('z').value; $('zv').textContent = z.toFixed(1);
+  const D = S.D, xs = D.map(p => p.f[a]), ys = D.map(p => p.f[b]), pad = (v, k) => { const lo = Math.min(...v), hi = Math.max(...v), p = (hi - lo)*.06; return [lo - p, hi + p]; };
+  const [x0, x1] = pad(xs), [y0, y1] = pad(ys), dec = f => f === 2 ? 1 : 0;
+  const {g, X, Y} = axes(FEAT[a][0] + ' (' + FEAT[a][1] + ')', FEAT[b][0] + ' (' + FEAT[b][1] + ')', x0, x1, y0, y1, v => v.toFixed(dec(a)), v => v.toFixed(dec(b)));
+  const zf = S.zmax.map(v => v > z), N = +$('n').value; $('nv').textContent = N;
+  const top = new Set(S.rank.slice(0, N)); let s = g;
+  D.forEach((p, i) => { const sc = S.score[i], col = S.ran ? `hsl(${Math.round(110 - clamp((sc - .38)/.3, 0, 1)*110)},55%,45%)` : '#9DB58A'; s += `<circle cx="${X(p.f[a])}" cy="${Y(p.f[b])}" r="${S.ran ? 3.5 + clamp((sc - .4)*20, 0, 6) : 4}" fill="${col}" opacity=".85"/>`; if (!S.ran && zf[i]) s += `<circle cx="${X(p.f[a])}" cy="${Y(p.f[b])}" r="9" fill="none" stroke="#C4262E" stroke-width="2"/>`; if (S.ran && top.has(i)) s += `<circle cx="${X(p.f[a])}" cy="${Y(p.f[b])}" r="10" fill="none" stroke="#1D2A18" stroke-width="2.5"/>`; });
+  if (S.lock) D.forEach(p => { if (p.bad) s += `<path d="M${X(p.f[a]) - 6},${Y(p.f[b]) - 6} l12,12 m0,-12 l-12,12" stroke="#C4262E" stroke-width="3"/>`; });
+  s += key(S.lock ? [['#C4262E', 'red cross = truly bad'], ['#1D2A18', 'circled = flagged']] : S.ran ? [['#2E8B3A', 'easy to reach'], ['#C4262E', 'isolated quickly'], ['#1D2A18', 'circle = flagged']] : [['#9DB58A', 'batch'], ['#C4262E', 'red ring = z-score flag']]);
+  $('chart').setAttribute('aria-label', `Scatter of ${FEAT[a][0]} against ${FEAT[b][0]} for 200 batches.`);
+  $('chart').innerHTML = s;
+  const rz = f1(zf, D); $('mZ').textContent = rz.tp; $('mZF').textContent = rz.fp;
+  if (S.ran){ const r = f1(D.map((_, i) => top.has(i)), D); $('mT').textContent = r.tp; $('mFP').textContent = r.fp; }
+}
+function lock2(){
+  S.lock = true; ['n', 'z', 'pair', 'lock'].forEach(i => $(i).disabled = true); sfx('click');
+  const D = S.D, N = +$('n').value, top = new Set(S.rank.slice(0, N)), me = f1(D.map((_, i) => top.has(i)), D), best = S.bestF, zr = S.bestZ;
+  draw2();
+  const pts = Math.round(clamp(me.f/best*100, 0, 100));
+  setTimeout(() => finish(pts >= 85 ? 'Nothing odd gets past you' : 'Some oddballs shipped', pts >= 60,
+    [[`${me.tp} / 10`, `your flags (${me.fp} false alarms)`], [`${S.bestN}`, `best number to flag for the forest`], [`${zr.tp} / 10`, `best any-measure z-score (${zr.fp} false alarms)`]],
+    'An isolation forest builds many random trees that cut the data with random questions. Odd batches sit alone, so a few cuts isolate them; normal batches in the crowd need many cuts. The average number of cuts becomes an anomaly score. It finds cases that are odd in combination, like a dark liquor with no aroma, which a one-measure z-score cannot see. You still choose how many to flag.', pts), 900);
+}
+
+/* ---------- Round 3: imbalanced data ---------- */
+const MISS3 = 200000, FALSE3 = 5000;
+function r3(){
+  photo('heroImg', 'heroCredit', PH.bank);
+  $('heroKick').textContent = 'Round 3 · Imbalanced data'; $('heroTitle').textContent = 'One bad batch in 200';
+  $('tTag').textContent = 'Mission 3'; $('tTitle').textContent = 'The 99.5% trap';
+  $('tText').textContent = `This month: 1,000 batches, only 5 bad (1 in 200). A lazy taster who says "all fine" is 99.5% accurate and catches nothing. Each batch has an oddness score from your detector. Set the alert level. A missed bad batch costs ${INR(MISS3)} (recall of a whole container); a false alarm ${INR(FALSE3)}. Watch precision and recall, not just accuracy.`;
+  phone([['Manager Bhaskar', 'The audit says 99.5% accuracy! Excellent! Why is Rotterdam sending photos of mould?'], ['Rupali, head taster', 'Because the lazy taster says "all fine" every day, and 199 days out of 200 he is right.'], ['You', 'Accuracy is the wrong scoreboard here. Precision and recall, please.', true]]);
+  const r = rng(2024), good = Array.from({length:995}, () => gauss(r)), bad = [1.9, 2.7, 3.3, 3.9, 4.8];
+  S.pts = [...good.map(v => ({v, bad:false})), ...bad.map(v => ({v, bad:true}))]; S.lock = false;
+  S.at = t => { const f = S.pts.filter(p => p.v > t), tp = f.filter(p => p.bad).length, fp = f.length - tp, fn = 5 - tp, tn = 995 - fp; return {tp, fp, fn, tn, acc:(tp + tn)/1000, prec:f.length ? tp/f.length : 0, rec:tp/5, c:fn*MISS3 + fp*FALSE3}; };
+  S.bestT = 0; let bc = 1e12; for (let t = .5; t <= 5; t += .05){ const c = S.at(t).c; if (c < bc - 1){ bc = c; S.bestT = t; } }
+  $('ctl').innerHTML = `<h2>Set the alert level</h2>
+    <div class="row"><label for="t" style="min-width:210px">Raise an alert above score <b id="tv"></b></label><input type="range" id="t" min=".5" max="5" step=".1" value="4.5" aria-label="Alert level for the oddness score"></div>
+    <div class="meter"><div><b id="mA">-</b><span>accuracy</span></div><div><b id="mP">-</b><span>precision (alerts that were bad)</span></div><div><b id="mR">-</b><span>recall (bad ones caught)</span></div><div><b id="mC">-</b><span>cost of mistakes</span></div></div>
+    <p class="hint" style="margin:0">Lazy taster ("all fine"): accuracy 99.5%, recall 0 of 5, cost ${INR(5*MISS3)}.</p>
+    <div class="row"><button class="btn" id="lock" type="button">Lock in the alert level</button></div>`;
+  $('t').oninput = draw3; $('lock').onclick = lock3; draw3();
+}
+function draw3(){
+  const t = +$('t').value; $('tv').textContent = t.toFixed(1);
+  const x0 = -3.5, x1 = 5.5, bw = .25, nb = Math.round((x1 - x0)/bw), cnt = new Array(nb).fill(0);
+  S.pts.forEach(p => { if (!p.bad) cnt[clamp(Math.floor((p.v - x0)/bw), 0, nb - 1)]++; });
+  const {g, X, Y} = axes('Oddness score from the detector (higher = odder)', 'Good batches', x0, x1, 0, 120, v => v.toFixed(1), v => Math.round(v), 6, 6);
+  let s = g + `<rect x="${X(t)}" y="${TP}" width="${R - X(t)}" height="${B - TP}" fill="#C4262E" opacity=".09"/>`;
+  cnt.forEach((c, i) => { const x = X(x0 + i*bw), w = X(x0 + bw) - X(x0) - 2, hh = B - Y(Math.min(c, 120)); s += `<rect x="${x}" y="${B - hh}" width="${w}" height="${hh}" fill="${x0 + i*bw + bw/2 > t ? '#E2A39F' : '#7FA95B'}"/>`; });
+  S.pts.filter(p => p.bad).forEach(p => s += `<path d="M${X(p.v)},${B - 4} l10,-22 l-20,0 z" fill="#C4262E" stroke="#fff" stroke-width="1.5"/>`);
+  s += `<line x1="${X(t)}" y1="${TP}" x2="${X(t)}" y2="${B}" stroke="#C4262E" stroke-width="3"/>`;
+  if (S.lock) s += `<line x1="${X(S.bestT)}" y1="${TP}" x2="${X(S.bestT)}" y2="${B}" stroke="#2A6F9E" stroke-width="3" stroke-dasharray="8 5"/>`;
+  s += key([['#7FA95B', 'good batch (count)'], ['#C4262E', 'bad batch (5 only)', 'tri'], ...(S.lock ? [['#2A6F9E', 'best alert level']] : [])]);
+  $('chart').setAttribute('aria-label', `Score histogram with an alert level at ${t.toFixed(1)}; five bad batches are marked.`);
+  $('chart').innerHTML = s;
+  const r = S.at(t); $('mA').textContent = (r.acc*100).toFixed(1) + '%'; $('mP').textContent = r.tp + r.fp ? Math.round(r.prec*100) + '%' : 'no alerts'; $('mR').textContent = r.tp + ' of 5'; $('mC').textContent = INR(r.c);
+}
+function lock3(){
+  S.lock = true; $('t').disabled = $('lock').disabled = true; sfx('click'); draw3();
+  const t = +$('t').value, me = S.at(t), ai = S.at(S.bestT);
+  const pts = Math.round(clamp(100 - (me.c - ai.c)/ai.c*35, 0, 100));
+  setTimeout(() => finish(pts >= 80 ? 'The audit finally makes sense' : 'Rotterdam sends more photos', pts >= 60,
+    [[me.tp + ' of 5', `bad caught (recall ${Math.round(me.rec*100)}%)`], [me.tp + me.fp ? Math.round(me.prec*100) + '%' : 'n/a', `precision, with ${me.fp} false alarms`], [(me.acc*100).toFixed(1) + '%', 'accuracy (lazy taster: 99.5%)'], [INR(ai.c), `best alert level cost (score ${S.bestT.toFixed(1)})`]],
+    'When one case in 200 is bad, accuracy is a trap: always saying "fine" scores 99.5%. Use precision (of the alerts raised, how many were really bad?) and recall (of the bad batches, how many did we catch?). Pushing the alert level down raises recall but lowers precision. Choose the balance from what a miss and a false alarm each cost in real life.', pts), 900);
+}
+
+$('btnStart').onclick = () => { hide('ovStart'); sfx('good'); };
+$('btnNext').onclick = next;
+$('btnAgain').onclick = () => { hide('ovEnd'); newGame(); };
+photo('startImg', 'startCredit', PH.garden); photo('endImg', 'endCredit', PH.river2);
+soundButton('btnSound'); newGame(); $('btnStart').focus();
+})();
+</script>
+</body>
+</html>
