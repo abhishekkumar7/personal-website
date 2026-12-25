@@ -95,7 +95,7 @@ const INR = n => '\u20B9' + Math.round(n).toLocaleString('en-IN');
 const PH = {
   garden:{file:'Assam tea garden view.jpeg', by:'Diganta Talukdar', lic:'CC BY-SA 4.0', alt:'A tea garden in Assam'},
   river:{file:'Brahmaputra River bed in Guwahati city 14.jpg', by:'Pinakpani', lic:'CC BY 4.0', alt:'The Brahmaputra river at Guwahati'},
-  hill:{file:'Kamakhya Temple, Nilanchal pahad.jpg', by:'Medhi jyoti', lic:'CC BY-SA 4.0', alt:'Nilachal hill in Guwahati'},
+  rows:{file:'Tea garden of Assam.jpg', by:'Vikramjit Kakati', lic:'CC BY-SA 4.0', alt:'Rows of tea bushes in an Assam tea garden'},
   bank:{file:'Bank of Brahmaputra river-Guwahati 2.jpg', by:'ThePerfectYellow', lic:'CC BY 4.0', alt:'The bank of the Brahmaputra at Guwahati'},
   river2:{file:'Brahmaputra River bed in Guwahati city 21.jpg', by:'Pinakpani', lic:'CC BY 4.0', alt:'The Brahmaputra river bed at Guwahati'}
 };
@@ -205,7 +205,7 @@ function iforest(D, seed, T = 150, psi = 64){
 }
 function f1(flag, D){ const tp = D.filter((b, i) => flag[i] && b.bad).length, fp = D.filter((b, i) => flag[i] && !b.bad).length, fn = D.filter((b, i) => !flag[i] && b.bad).length; return {tp, fp, fn, f:tp ? 2*tp/(2*tp + fp + fn) : 0}; }
 function r2(){
-  photo('heroImg', 'heroCredit', PH.hill);
+  photo('heroImg', 'heroCredit', PH.rows);
   $('heroKick').textContent = 'Round 2 · Isolation forest'; $('heroTitle').textContent = 'Odd, but only in combination';
   $('tTag').textContent = 'Mission 2'; $('tTitle').textContent = 'No single number gives it away';
   $('tText').textContent = 'Now each batch has four measures: liquor colour, aroma, moisture and leaf size. Normally dark colour goes with strong aroma, and big leaves with low moisture. Ten sneaky batches break those habits, yet each single number looks normal. First try the z-score. Then call in the isolation forest.';

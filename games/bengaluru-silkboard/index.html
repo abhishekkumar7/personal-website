@@ -181,7 +181,7 @@ function r1(){
   const sv = $('chart');
   sv.onpointerdown = e => { if (S.lock) return; const p = svgPoint(e), g = e.target.closest('[data-stop]'); if (g){ selStop(+g.dataset.stop, true); S.drag = S.sel; } else if (p.x >= 0 && p.x <= MW && p.y >= 0 && p.y <= MH){ S.C[S.sel] = {x:p.x, y:p.y}; draw1(); } };
   sv.onpointermove = e => { if (S.drag < 0 || S.lock) return; const p = svgPoint(e); S.C[S.drag] = {x:clamp(p.x, 0, MW), y:clamp(p.y, 0, MH)}; draw1(); };
-  sv.onpointerup = sv.onpointerleave = () => { S.drag = -1; };
+  sv.onpointerup = sv.onpointercancel = sv.onpointerleave = () => { S.drag = -1; };
   sv.onkeydown = e => { const g = e.target.closest('[data-stop]'); if (!g || S.lock) return; const i = +g.dataset.stop, d = {ArrowLeft:[-3,0], ArrowRight:[3,0], ArrowUp:[0,-3], ArrowDown:[0,3]}[e.key]; if (!d) return; e.preventDefault(); S.sel = i; S.C[i] = {x:clamp(S.C[i].x + d[0], 0, MW), y:clamp(S.C[i].y + d[1], 0, MH)}; draw1(i); };
   draw1();
 }
